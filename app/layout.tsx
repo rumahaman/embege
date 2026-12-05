@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   icons: { icon: "/brand/mbg-02/logo.webp" },
 }
-export const viewport: Viewport = { colorScheme: "light", themeColor: "#F5E8CE", width: "device-width", initialScale: 1 }
+export const viewport: Viewport = { colorScheme: "only light", themeColor: "#F5E8CE", width: "device-width", initialScale: 1 }
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="id" className={poppins.variable + " light"}><body className={poppins.className}>{children}</body></html>
 }
