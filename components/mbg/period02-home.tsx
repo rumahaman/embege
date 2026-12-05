@@ -64,7 +64,14 @@ export function Period02Home() {
       {/* A: Refined Original */}
       <header className="m02-header">
         <div className="m02-wrap m02-nav">
-          <a href="#top" className="m02-brand" aria-label="Manggung Bergizi Gratis — kembali ke atas"><Art file="logo.webp" alt="MBG" width={480} height={161} sizes="105px" /><span>Badan Gigs<br/>Nasional</span></a>
+          <a href="#top" className="m02-brand" aria-label="Manggung Bergizi Gratis — kembali ke atas"><svg className="m02-brand-mark" viewBox="0 0 150 50" aria-hidden="true" focusable="false">
+            <circle cx="25" cy="25" r="23" fill="#252B80" stroke="#252B80" strokeWidth="1.5"/>
+            <circle cx="75" cy="25" r="23" fill="#E75C24" stroke="#252B80" strokeWidth="1.5"/>
+            <circle cx="125" cy="25" r="23" fill="#252B80" stroke="#252B80" strokeWidth="1.5"/>
+            <g fontFamily="var(--font-poppins), sans-serif" fontWeight="900" fontSize="32" textAnchor="middle">
+              <text x="25" y="36" fill="#FFF9ED">M</text><text x="75" y="36" fill="#252B80">B</text><text x="125" y="36" fill="#FFF9ED">G</text>
+            </g>
+          </svg><span>Badan Gigs<br/>Nasional</span></a>
           <nav aria-label="Navigasi utama">{links.map(([href,label]) => <a key={href} href={href}>{label}</a>)}</nav>
           <div className="m02-desktop-reserve">{reserve()}</div>
           <button className="m02-menu" aria-expanded={menu} aria-controls="m02-mobile-nav" aria-label={menu ? "Tutup menu" : "Buka menu"} onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
@@ -87,7 +94,6 @@ export function Period02Home() {
             <div className="m02-hero-art">
               <span className="m02-art-orbit" aria-hidden="true"/>
               <Art file="reader.webp" alt="Ilustrasi krayon karakter membaca buku dengan tas gitar" width={850} height={1046} priority sizes="(max-width: 767px) 85vw, 43vw"/>
-              <span className="m02-hero-stamp">MUSIK<br/>SAJAK<br/>PERJUMPAAN</span>
             </div>
           </div>
         </section>
@@ -100,7 +106,7 @@ export function Period02Home() {
             <div className="m02-route-art">
               <Art file="van.webp" alt="Ilustrasi perjalanan van MBG dengan musisi di atap" width={1000} height={798} className="m02-van"/>
               <div className="m02-route-cities">
-                <Art file="cities.webp" alt="Demak, Madiun, Surabaya, Tasikmalaya, Sukabumi, Bogor — artwork krayon" width={1000} height={510}/>
+                <ul className="m02-city-names" aria-label="Kota tujuan MBG 0.2">{events.map(e => <li key={e.city}>{e.city}</li>)}</ul>
                 <div className="m02-route-line">{events.map(e => <a href={"#venue-" + e.date} key={e.city}><span aria-hidden="true"/><b>{e.date} Des</b><small>{e.city}</small></a>)}</div>
               </div>
             </div>
