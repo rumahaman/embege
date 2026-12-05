@@ -83,7 +83,7 @@ export function Period02Home() {
         <section className="m02-hero">
           <div className="m02-wrap m02-hero-grid">
             <div className="m02-hero-copy">
-              <p className="m02-eyebrow">Dipersembahkan oleh Badan Gigs Nasional</p>
+              <div className="m02-sponsor"><Image src={ASSET + "sponsor-typography.png"} alt="disponsori oleh Tuhan Yang Maha Esa" width={734} height={56} sizes="(max-width: 767px) 90vw, 550px" unoptimized priority /></div>
               <span className="m02-period">PERIODE 02 <span>•</span> 2026</span>
               <h1>Manggung<br/>Bergizi Gratis<span>.</span></h1>
               <p className="m02-subtitle">Intimate Show-nya Aldy Amis</p>
@@ -106,7 +106,7 @@ export function Period02Home() {
             <div className="m02-route-art">
               <Art file="van.webp" alt="Ilustrasi perjalanan van MBG dengan musisi di atap" width={1000} height={798} className="m02-van"/>
               <div className="m02-route-cities">
-                <ul className="m02-city-names" aria-label="Kota tujuan MBG 0.2">{events.map(e => <li key={e.city}>{e.city}</li>)}</ul>
+                <ul className="m02-city-names" aria-label="Kota tujuan MBG 0.2">{events.map((e,i) => <li key={e.city}><a href={"#venue-" + e.date} aria-label={e.city + ", " + e.date + " Desember, " + (e.venue || ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][i])}><span className="m02-city-label">{e.city}</span><span className="m02-city-detail">{e.venue || ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][i]}</span></a></li>)}</ul>
                 <div className="m02-route-line">{events.map(e => <a href={"#venue-" + e.date} key={e.city}><span aria-hidden="true"/><b>{e.date} Des</b><small>{e.city}</small></a>)}</div>
               </div>
             </div>
