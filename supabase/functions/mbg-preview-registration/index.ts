@@ -47,6 +47,27 @@ Deno.serve(async (req) => {
   if (!await authorize(req)) return reply({success:false, code:"UNAUTHORIZED_WORKLOAD"},401);
   try {
     if (Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"") !== PROJECT_URL) return reply({success:false,code:"WRONG_PROJECT"},503);
+    // Public event metadata only, never registration rows. Real edition is read-only.
+    if (req.method === "GET" && new URL(req.url).searchParams.get("events") === "1") {
+      const query = new URLSearchParams({
+        select:"edition_id,city_code,city_name,event_date,venue_name,venue_address,maps_url,starts_at,registration_status,last_sequence",
+        edition_id:"in.(MBG-002,MBG-002-TEST)",
+        order:"event_date.asc",
+      });
+      const response = await fetch(PROJECT_URL+"/rest/v1/events?"+query,{
+        headers:adminHeaders(),signal:AbortSignal.timeout(8000),redirect:"error",
+      });
+      const rows = await response.json();
+      if (!response.ok || !Array.isArray(rows)) return reply({success:false,code:"DATABASE_ERROR"},502);
+      const actual = rows.filter(r=>r.edition_id==="MBG-002");
+      const demo = rows.filter(r=>r.edition_id==="MBG-002-TEST");
+      if(actual.length!==6 || demo.length!==6 || new Set(actual.map(r=>r.city_code)).size!==6 || new Set(demo.map(r=>r.city_code)).size!==6 || actual.some(r=>!cities.has(r.city_code)) || demo.some(r=>!cities.has(r.city_code))) return reply({success:false,code:"EVENT_NOT_FOUND"},502);
+      const events = actual.map(r=>{
+        const test = demo.find(d=>d.city_code===r.city_code);
+        return {city_code:r.city_code,city_name:r.city_name,event_date:r.event_date,venue_name:r.venue_name,venue_address:r.venue_address,maps_url:r.maps_url,starts_at:r.starts_at,registration_status:r.registration_status,demo_status:test?.registration_status==="OPEN"&&test.last_sequence<20?"OPEN":"CLOSED"};
+      });
+      return reply({success:true,test_only:true,events});
+    }
     let rpc = "mbg_registration_diagnostic";
     let args: Record<string, unknown> = {};
     if (req.method === "POST") {
@@ -68,8 +89,8 @@ Deno.serve(async (req) => {
     });
     const body = await response.json();
     if (!response.ok) {
-      const code = ["DEMO_LIMIT","RESERVATION_CLOSED","INVALID_INPUT","IDEMPOTENCY_CONFLICT","EVENT_NOT_FOUND"].includes(body?.message) ? body.message : "DATABASE_ERROR";
-      return reply({success:false,code},code==="DATABASE_ERROR"?502:code==="DEMO_LIMIT"?429:code==="INVALID_INPUT"?400:409);
+      const code = ["DEMO_LIMIT","RATE_LIMIT","RESERVATION_CLOSED","INVALID_INPUT","IDEMPOTENCY_CONFLICT","EVENT_NOT_FOUND"].includes(body?.message) ? body.message : "DATABASE_ERROR";
+      return reply({success:false,code},code==="DATABASE_ERROR"?502:(code==="DEMO_LIMIT"||code==="RATE_LIMIT")?429:code==="INVALID_INPUT"?400:409);
     }
     if (body?.test_only !== true) return reply({success:false,code:"UNEXPECTED_RESULT"},502);
     return reply({success:true,...body});

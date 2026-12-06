@@ -6,15 +6,18 @@ import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
 
 const ASSET = "/brand/mbg-02/"
-const events = [
-  { city: "Demak", date: 14, venue: "" },
-  { city: "Madiun", date: 15, venue: "" },
-  { city: "Surabaya", date: 16, venue: "" },
-  { city: "Tasikmalaya", date: 17, venue: "Veloce Garage (tentatif)" },
-  { city: "Sukabumi", date: 18, venue: "Literastreet Coffee" },
-  { city: "Bogor", date: 19, venue: "Creofil Social Hub" },
+type EventInfo = { code:string; city:string; date:number; dateIso:string; venue:string; address:string; mapsUrl:string; startLabel:string; status:"OPEN"|"CLOSED"|"UNKNOWN"; demoStatus:"OPEN"|"CLOSED"|"UNKNOWN" }
+const fallbackEvents: EventInfo[] = [
+  { code:"DMK", city:"Demak", date:14, dateIso:"2026-12-14", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
+  { code:"MDN", city:"Madiun", date:15, dateIso:"2026-12-15", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
+  { code:"SBY", city:"Surabaya", date:16, dateIso:"2026-12-16", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
+  { code:"TSK", city:"Tasikmalaya", date:17, dateIso:"2026-12-17", venue:"Veloce Garage (tentatif)", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
+  { code:"SKB", city:"Sukabumi", date:18, dateIso:"2026-12-18", venue:"Literastreet Coffee", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
+  { code:"BGR", city:"Bogor", date:19, dateIso:"2026-12-19", venue:"Creofil Social Hub", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
 ]
-const eventDays = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+function eventDay(e:EventInfo) { return new Intl.DateTimeFormat("id-ID",{weekday:"long",timeZone:"Asia/Jakarta"}).format(new Date(e.dateIso+"T00:00:00Z")) }
+function eventDate(e:EventInfo) { return new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"}).format(new Date(e.dateIso+"T00:00:00Z")) }
+function safeMaps(value:unknown) { if(typeof value!=="string") return "";try{const u=new URL(value);return u.protocol==="https:"&&["maps.google.com","www.google.com","maps.app.goo.gl","goo.gl","google.com"].includes(u.hostname)&&!u.username&&!u.password?u.href:""}catch{return ""} }
 const links = [
   ["#lokasi-acara", "Lokasi Acara"], ["#tentang-acara", "Tentang Acara"],
   ["#setor-sajak", "$etor $ajak"], ["#kontak", "Kontak"],
@@ -39,6 +42,15 @@ function Art({ file, alt, width, height, className, priority = false, sizes = "(
 export function Period02Home() {
   const [menu, setMenu] = useState(false)
   const [city, setCity] = useState("")
+  const [events,setEvents] = useState<EventInfo[]>(fallbackEvents)
+  const [masterState,setMasterState] = useState<"loading"|"ready"|"error">("loading")
+  const [masterReload,setMasterReload] = useState(0)
+  useEffect(()=>{const controller=new AbortController();setMasterState("loading");void (async()=>{try{
+    const response=await fetch("/api/mbg02-preview/registration?events=1",{cache:"no-store",signal:controller.signal});const data=await response.json();
+    if(!response.ok||data.success!==true||data.test_only!==true||!Array.isArray(data.events)||data.events.length!==6)throw new Error("master");
+    const next=fallbackEvents.map(f=>{const r=data.events.find((x:Record<string,unknown>)=>x.city_code===f.code);if(!r||typeof r.city_name!=="string"||typeof r.event_date!=="string"||!/^2026-12-\d{2}$/.test(r.event_date)||!Number.isFinite(Date.parse(r.event_date))||!["OPEN","CLOSED"].includes(r.registration_status)||!["OPEN","CLOSED"].includes(r.demo_status))throw new Error("master");return {...f,city:r.city_name,date:Number(r.event_date.slice(-2)),dateIso:r.event_date,venue:typeof r.venue_name==="string"?r.venue_name:"",address:typeof r.venue_address==="string"?r.venue_address:"",mapsUrl:safeMaps(r.maps_url),startLabel:typeof r.starts_at==="string"&&Number.isFinite(Date.parse(r.starts_at))?new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(r.starts_at))+" WIB":"",status:r.registration_status,demoStatus:r.demo_status} as EventInfo});
+    if(!controller.signal.aborted){setEvents(next);setMasterState("ready")}
+  }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload])
   const [selectedEventIndex, setSelectedEventIndex] = useState(0)
   const selectedEvent = events[selectedEventIndex]
   const [complete, setComplete] = useState(false)
@@ -65,7 +77,7 @@ export function Period02Home() {
     return () => window.clearInterval(timer)
   }, [])
   function openReservation(selected: string) {
-    if (submittingRef.current || !events.some(e => e.city === selected)) return
+    if (submittingRef.current || masterState!=="ready" || !events.some(e => e.city === selected && e.demoStatus==="OPEN")) return
     reservation.current?.querySelector('form')?.reset()
     setCity(selected)
     setComplete(false)
@@ -100,24 +112,26 @@ export function Period02Home() {
       pendingRequests.current.set(city,requestId.current)
       pendingCity.current = city
     }
-    const codes: Record<string,string> = { Demak:"DMK", Madiun:"MDN", Surabaya:"SBY", Tasikmalaya:"TSK", Sukabumi:"SKB", Bogor:"BGR" }
+    const code = events.find(e=>e.city===city)?.code
+    if(!code){setSubmitError("Kota tidak valid. Pilih venue ulang.");return}
     submittingRef.current = true
     setSubmitting(true)
     setSubmitError("")
     try {
       const response = await fetch("/api/mbg02-preview/registration", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({cityCode:codes[city], requestId:requestId.current, sajakAgreed:true}),
+        body:JSON.stringify({cityCode:code, requestId:requestId.current, sajakAgreed:true, identityAgreed:true}),
         cache:"no-store", signal:AbortSignal.timeout(18000)
       })
       const result = await response.json()
       if (!response.ok || result.success !== true || result.test_only !== true || typeof result.reservation_number !== "string") {
-        const errors: Record<string,string> = { DEMO_LIMIT:"Batas pengujian kota ini tercapai.", RESERVATION_CLOSED:"Registrasi pengujian ditutup.", INVALID_INPUT:"Pilihan kota atau persetujuan belum valid.", IDEMPOTENCY_CONFLICT:"Permintaan bertentangan. Pilih kota ulang." }
+        const errors: Record<string,string> = { DEMO_LIMIT:"Batas pengujian kota ini tercapai.", RATE_LIMIT:"Terlalu banyak percobaan di kota ini. Coba lagi dalam satu menit.", RESERVATION_CLOSED:"Registrasi pengujian ditutup.", INVALID_INPUT:"Pilihan kota atau persetujuan belum valid.", IDEMPOTENCY_CONFLICT:"Permintaan bertentangan. Pilih kota ulang." }
         setSubmitError(errors[result.code] || "Layanan staging belum tersedia. Coba lagi; nomor permintaan tetap sama.")
         return
       }
       setReservationNumber(result.reservation_number)
       setComplete(true)
+      setMasterReload(v=>v+1)
       pendingRequests.current.delete(city)
       setFields({name:"",instagram:"",whatsapp:"",email:""})
       requestId.current = ""
@@ -193,7 +207,7 @@ export function Period02Home() {
             <div className="m02-explorer-choices" role="group" aria-label="Pilih kota pertunjukan MBG 0.2">
               {events.map((e, i) => (
                 <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onPointerEnter={e => { if (e.pointerType === "mouse" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setSelectedEventIndex(i) }} onFocus={() => setSelectedEventIndex(i)} onClick={() => setSelectedEventIndex(i)}>
-                  <span>{e.date} Des · {eventDays[i]}</span>
+                  <span>{e.date} Des · {eventDay(e)}</span>
                   <strong>{e.city}</strong>
                   {selectedEventIndex === i && <Check className="m02-explorer-check" size={16} aria-hidden="true"/>}
                 </button>
@@ -214,14 +228,16 @@ export function Period02Home() {
                     <div><h3>{selectedEvent.city}</h3><p className="m02-explorer-venue">{selectedEvent.venue || "Nama venue menyusul"}</p></div>
                   </div>
                   <div className="m02-explorer-facts">
-                    <p><CalendarDays size={19} aria-hidden="true"/><span>{eventDays[selectedEventIndex]}, {selectedEvent.date} Desember 2026</span></p>
-                    <p><Clock size={19} aria-hidden="true"/><span>Jam pertunjukan menyusul</span></p>
-                    <p><MapPin size={19} aria-hidden="true"/><span>Alamat lengkap menyusul</span></p>
+                    <p><CalendarDays size={19} aria-hidden="true"/><span>{eventDay(selectedEvent)}, {eventDate(selectedEvent)}</span></p>
+                    <p><Clock size={19} aria-hidden="true"/><span>{selectedEvent.startLabel || "Jam pertunjukan menyusul"}</span></p>
+                    <p><MapPin size={19} aria-hidden="true"/><span>{selectedEvent.address || "Alamat lengkap menyusul"}</span></p>
                   </div>
                 </div>
                 <div className="m02-explorer-actions">
-                  {reserve(selectedEvent.city, "Reservasi " + selectedEvent.city + " (demo)")}
-                  <span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>
+                  <div className="m02-event-status" role="status">Registrasi publik: {masterState==="ready"?(selectedEvent.status==="OPEN"?"Terbuka (data master)":"Belum dibuka"):"Belum terverifikasi"} · Demo: {masterState==="ready"?(selectedEvent.demoStatus==="OPEN"?"Terbuka":"Ditutup"):masterState==="loading"?"Memuat…":"Tidak tersedia"}</div>
+                  {masterState==="ready"&&selectedEvent.demoStatus==="OPEN"?reserve(selectedEvent.city,"Reservasi "+selectedEvent.city+" (demo)"):<button type="button" className="m02-btn" disabled>{masterState==="loading"?"Memuat status…":"Registrasi demo tidak tersedia"}</button>}
+                  {masterState==="error"&&<button type="button" className="m02-text-link" onClick={()=>setMasterReload(v=>v+1)}>Muat ulang data venue</button>}
+                  {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} target="_blank" rel="noopener noreferrer">Lihat lokasi di Google Maps <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
                 </div>
               </div>
             </article>
@@ -264,6 +280,8 @@ export function Period02Home() {
             #lokasi-acara .m02-explorer-facts p{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mbg-foreground)}
             #lokasi-acara .m02-explorer-facts svg{flex-shrink:0;color:var(--mbg-secondary)}
             #lokasi-acara .m02-explorer-actions{display:grid;gap:10px}
+            #lokasi-acara .m02-event-status{font-size:11px;font-weight:500;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-actions button:disabled{opacity:.55;cursor:not-allowed;transform:none}
             #lokasi-acara .m02-explorer-actions .m02-btn{width:100%;white-space:normal;text-align:center}
             @media(max-width:950px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(3,minmax(0,1fr))}#lokasi-acara .m02-explorer-choice>strong{font-size:15px}}
             @media(max-width:767px){#lokasi-acara .m02-explorer-intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:24px 0}#lokasi-acara .m02-explorer-van{max-height:210px}#lokasi-acara .m02-explorer-summary{gap:8px}#lokasi-acara .m02-explorer-period{font-size:10px}#lokasi-acara .m02-explorer-summary p{font-size:11px}#lokasi-acara .m02-explorer-summary p svg{width:15px}#lokasi-acara .m02-explorer-choices{gap:8px}#lokasi-acara .m02-explorer-choice{min-height:70px;padding:10px 8px}#lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,3.4vw,14px)}#lokasi-acara .m02-explorer-choice>span{font-size:10px}#lokasi-acara .m02-explorer-check{right:4px;top:5px;width:10px;height:10px}#lokasi-acara .m02-explorer-detail{grid-template-columns:1fr}#lokasi-acara .m02-explorer-cover{min-height:155px;padding:24px 14px;gap:5px}#lokasi-acara .m02-explorer-cover>svg{width:26px;height:26px}#lokasi-acara .m02-explorer-info{padding:20px;gap:20px}}
@@ -345,7 +363,7 @@ export function Period02Home() {
           <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
         </div>
       </footer>
-      <dialog ref={reservation} className="m02-dialog m02-reservation-dialog" aria-labelledby="m02-reservation-title" onCancel={e => { if (submittingRef.current) e.preventDefault() }}>
+      <dialog ref={reservation} className="m02-dialog m02-reservation-dialog" aria-labelledby="m02-reservation-title" onClose={()=>{setFields({name:"",instagram:"",whatsapp:"",email:""});setFieldErrors({})}} onCancel={e => { if (submittingRef.current) e.preventDefault() }}>
         <div className="m02-dialog-head"><p className="m02-eyebrow">TEST DATABASE / DEVELOPMENT</p><button type="button" className="m02-icon-btn" disabled={submitting} onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
         {!complete ? <form onSubmit={submitReservation} aria-busy={submitting}>
           <div className="m02-reservation-intro"><h2 id="m02-reservation-title">Reservasi Kehadiran</h2><p>1 Reservasi = 1 Orang. Isi datamu untuk ikut perjalanan Manggung Bergizi Gratis.</p></div>
@@ -362,7 +380,7 @@ export function Period02Home() {
           <p className="m02-reservation-foot">1 Reservasi = 1 Orang</p>
           {submitError && <p role="alert" style={{color:"#B42318"}}>{submitError}</p>}
           <button className="m02-btn" disabled={submitting} type="submit">{submitting ? "Menyimpan…" : "Coba registrasi demo"} <ArrowRight size={16}/></button>
-        </form> : <div className="m02-success" role="status"><div className="m02-proof-card"><p className="m02-eyebrow">MANGGUNG BERGIZI GRATIS / 02</p><span className="m02-proof-demo">BUKTI UJI · BUKAN TIKET</span><Check size={32}/><h2 id="m02-reservation-title">Registrasi uji berhasil.</h2><strong className="m02-proof-code">{reservationNumber}</strong><h3>{city}</h3><p>{events.find(e=>e.city===city)?.date} Desember 2026 · {events.find(e=>e.city===city)?.venue || "Venue menyusul"}</p><p>Peserta Demo · 1 orang</p><p>Bawa satu sajak dan tunjukkan identitas saat registrasi.</p><p><Mail size={16}/> Email tidak dikirim dalam mode uji.</p><p><Smartphone size={16}/> Screenshot hanya untuk pengujian.</p></div><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
+        </form> : <div className="m02-success" role="status"><div className="m02-proof-card"><p className="m02-eyebrow">MANGGUNG BERGIZI GRATIS / 02</p><span className="m02-proof-demo">BUKTI UJI · BUKAN TIKET</span><Check size={32}/><h2 id="m02-reservation-title">Registrasi uji berhasil.</h2><strong className="m02-proof-code">{reservationNumber}</strong><h3>{city}</h3><p>{eventDate(events.find(e=>e.city===city)||fallbackEvents[0])} · {events.find(e=>e.city===city)?.venue || "Venue menyusul"}</p><p>Peserta Demo · 1 orang</p><p>Bawa satu sajak dan tunjukkan identitas saat registrasi.</p><p><Mail size={16}/> Email tidak dikirim dalam mode uji.</p><p><Smartphone size={16}/> Screenshot hanya untuk pengujian.</p></div><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
       </dialog>
       <style>{`
         .m02-reservation-dialog{width:440px;padding:20px;border-color:#252B8050;border-radius:15px;background:var(--mbg-surface);box-shadow:0 16px 55px #252B8033}
