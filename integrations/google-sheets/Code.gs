@@ -30,7 +30,7 @@ function mbgCall(action,extra={}) {
  return b;
 }
 function mbgGuard() {
- const m=Sheets.Spreadsheets.get(MBG_SHEET,{fields:"spreadsheetId,sheets(properties(sheetId,title,gridProperties(rowCount,columnCount))"});
+ const m=Sheets.Spreadsheets.get(MBG_SHEET,{fields:"spreadsheetId,sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))"});
  if(m.spreadsheetId!==MBG_SHEET)throw Error("WRONG_SPREADSHEET");
  const required=[...MBG_DATA,{id:4,tab:"SyncLog",width:10}];
  for(const x of required){
