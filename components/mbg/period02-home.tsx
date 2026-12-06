@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import { validate, type ReservationFields, type ReservationErrors } from "@/lib/mbg02-validation"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
 
@@ -44,6 +45,13 @@ export function Period02Home() {
   const [reservationNumber, setReservationNumber] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState("")
+  const [fields, setFields] = useState<ReservationFields>({name:"",instagram:"",whatsapp:"",email:""})
+  const [fieldErrors,setFieldErrors] = useState<ReservationErrors>({})
+  const pendingRequests = useRef(new Map<string,string>())
+  function updateField(key: keyof ReservationFields, value: string) {
+    setFields(prev=>({...prev,[key]:value}))
+    setFieldErrors(prev=>({...prev,[key]:undefined}))
+  }
   const requestId = useRef("")
   const pendingCity = useRef("")
   const submittingRef = useRef(false)
@@ -63,9 +71,12 @@ export function Period02Home() {
     setComplete(false)
     setReservationNumber("")
     setSubmitError("")
+    setFields({name:"",instagram:"",whatsapp:"",email:""})
+    setFieldErrors({})
     // Keep the request id after a transport failure; explicit success resets it.
     if (pendingCity.current !== selected || !requestId.current) {
-      requestId.current = crypto.randomUUID()
+      requestId.current = pendingRequests.current.get(selected) || crypto.randomUUID()
+      pendingRequests.current.set(selected, requestId.current)
       pendingCity.current = selected
     }
     setMenu(false)
@@ -76,8 +87,17 @@ export function Period02Home() {
     if (submittingRef.current || !city) return
     const formData = new FormData(event.currentTarget)
     if (formData.get("sajak") !== "on" || formData.get("identity") !== "on") return
+    const validated = validate(fields)
+    setFieldErrors(validated.errors)
+    if(Object.keys(validated.errors).length) {
+      setSubmitError("Periksa isian yang ditandai sebelum melanjutkan.")
+      return
+    }
+    // Input latihan hanya di browser; tidak pernah menjadi payload API.
+    setFields(validated.values)
     if (pendingCity.current !== city || !requestId.current) {
-      requestId.current = crypto.randomUUID()
+      requestId.current = pendingRequests.current.get(city) || crypto.randomUUID()
+      pendingRequests.current.set(city,requestId.current)
       pendingCity.current = city
     }
     const codes: Record<string,string> = { Demak:"DMK", Madiun:"MDN", Surabaya:"SBY", Tasikmalaya:"TSK", Sukabumi:"SKB", Bogor:"BGR" }
@@ -98,6 +118,8 @@ export function Period02Home() {
       }
       setReservationNumber(result.reservation_number)
       setComplete(true)
+      pendingRequests.current.delete(city)
+      setFields({name:"",instagram:"",whatsapp:"",email:""})
       requestId.current = ""
       pendingCity.current = ""
     } catch {
@@ -325,24 +347,36 @@ export function Period02Home() {
       </footer>
       <dialog ref={reservation} className="m02-dialog m02-reservation-dialog" aria-labelledby="m02-reservation-title" onCancel={e => { if (submittingRef.current) e.preventDefault() }}>
         <div className="m02-dialog-head"><p className="m02-eyebrow">TEST DATABASE / DEVELOPMENT</p><button type="button" className="m02-icon-btn" disabled={submitting} onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
-        {!complete ? <form onSubmit={submitReservation}>
+        {!complete ? <form onSubmit={submitReservation} aria-busy={submitting}>
           <div className="m02-reservation-intro"><h2 id="m02-reservation-title">Reservasi Kehadiran</h2><p>1 Reservasi = 1 Orang. Isi datamu untuk ikut perjalanan Manggung Bergizi Gratis.</p></div>
-          <p className="m02-demo-notice">Mode demo: data contoh terkunci, hanya data dummy yang disimpan. Tidak ada email atau tiket sungguhan.</p>
-          <label>Nama Lengkap<input readOnly value="Peserta Demo" placeholder="Nama sesuai identitas" autoComplete="off"/></label>
-          <label>Instagram<span className="m02-instagram-input"><span aria-hidden="true">@</span><input readOnly value="" placeholder="username" autoComplete="off"/></span></label>
-          <label>Nomor WhatsApp<input readOnly value="6280000000000" placeholder="08xx xxxx xxxx atau +628xx xxxx xxxx" autoComplete="off"/></label>
-          <label>Email (Opsional)<input readOnly value="" placeholder="nama@email.com" autoComplete="off"/></label>
+          <p className="m02-demo-notice">Mode demo: gunakan data fiktif saja. Isian latihan tidak dikirim; database menyimpan identitas dummy tetap. Tidak ada email atau tiket sungguhan.</p>
+          <button type="button" className="m02-fill-demo" disabled={submitting} onClick={()=>{setFields({name:"Peserta Demo",instagram:"demo.mbg",whatsapp:"080000000000",email:"demo@example.com"});setFieldErrors({});setSubmitError("")}}>Isi data contoh otomatis</button>
+          <label>Nama Lengkap<input required maxLength={150} value={fields.name} disabled={submitting} onChange={e=>updateField("name",e.target.value)} aria-invalid={!!fieldErrors.name} placeholder="Nama contoh" autoComplete="off"/>{fieldErrors.name&&<span className="m02-field-error">{fieldErrors.name}</span>}</label>
+          <label>Instagram (opsional)<span className="m02-instagram-input"><span aria-hidden="true">@</span><input maxLength={31} value={fields.instagram} disabled={submitting} onChange={e=>updateField("instagram",e.target.value)} aria-invalid={!!fieldErrors.instagram} placeholder="username" autoComplete="off"/></span>{fieldErrors.instagram&&<span className="m02-field-error">{fieldErrors.instagram}</span>}</label>
+          <label>Nomor WhatsApp<input required type="tel" inputMode="tel" maxLength={32} value={fields.whatsapp} disabled={submitting} onChange={e=>updateField("whatsapp",e.target.value)} aria-invalid={!!fieldErrors.whatsapp} placeholder="08xx xxxx xxxx atau +628xx xxxx xxxx" autoComplete="off"/>{fieldErrors.whatsapp&&<span className="m02-field-error">{fieldErrors.whatsapp}</span>}</label>
+          <label>Email (Opsional)<input type="email" maxLength={254} value={fields.email} disabled={submitting} onChange={e=>updateField("email",e.target.value)} aria-invalid={!!fieldErrors.email} placeholder="demo@example.com" autoComplete="off"/>{fieldErrors.email&&<span className="m02-field-error">{fieldErrors.email}</span>}</label>
           <label><span>Kota Acara <small>(dikunci sesuai pilihan venue)</small></span><input className="m02-city-locked" readOnly value={city} autoComplete="off"/></label>
           <label className="m02-consent m02-consent-card"><input required name="sajak" type="checkbox" disabled={submitting}/><span>Saya memahami bahwa untuk masuk acara, saya perlu membawa satu sajak.</span><span className="m02-sajak-stamp" aria-label="1 Sajak, Setor Sajak"><small>1 SAJAK</small><strong>$etor<br/>$ajak</strong></span></label>
           <label className="m02-consent m02-consent-card"><input required name="identity" type="checkbox" disabled={submitting}/><span>Saya bersedia menunjukkan identitas saat registrasi acara.</span></label>
+          <p className="m02-privacy-notice">Privasi: input latihan hanya berada di memori halaman ini. Jangan masukkan data pribadi. Data dummy dan kota digunakan untuk pengujian registrasi serta check-in.</p>
           <p className="m02-reservation-foot">1 Reservasi = 1 Orang</p>
           {submitError && <p role="alert" style={{color:"#B42318"}}>{submitError}</p>}
           <button className="m02-btn" disabled={submitting} type="submit">{submitting ? "Menyimpan…" : "Coba registrasi demo"} <ArrowRight size={16}/></button>
-        </form> : <div className="m02-success"><Check size={36}/><h2 id="m02-reservation-title">Registrasi uji berhasil.</h2><p>Data dummy tersimpan di Supabase staging. Ini bukan bukti reservasi yang valid.</p><strong>{reservationNumber}</strong><p><Mail size={18}/> Email tidak dikirim</p><p><Smartphone size={18}/> Screenshot hanya untuk pengujian</p><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
+        </form> : <div className="m02-success" role="status"><div className="m02-proof-card"><p className="m02-eyebrow">MANGGUNG BERGIZI GRATIS / 02</p><span className="m02-proof-demo">BUKTI UJI · BUKAN TIKET</span><Check size={32}/><h2 id="m02-reservation-title">Registrasi uji berhasil.</h2><strong className="m02-proof-code">{reservationNumber}</strong><h3>{city}</h3><p>{events.find(e=>e.city===city)?.date} Desember 2026 · {events.find(e=>e.city===city)?.venue || "Venue menyusul"}</p><p>Peserta Demo · 1 orang</p><p>Bawa satu sajak dan tunjukkan identitas saat registrasi.</p><p><Mail size={16}/> Email tidak dikirim dalam mode uji.</p><p><Smartphone size={16}/> Screenshot hanya untuk pengujian.</p></div><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
       </dialog>
       <style>{`
         .m02-reservation-dialog{width:440px;padding:20px;border-color:#252B8050;border-radius:15px;background:var(--mbg-surface);box-shadow:0 16px 55px #252B8033}
-        .m02-reservation-dialog form{gap:15px}
+        .m02-reservation-dialog form{gap:12px}
+        .m02-reservation-dialog .m02-field-error{color:#B42318;font-size:11px;font-weight:500}
+        .m02-reservation-dialog input[aria-invalid=true]{border:1px solid #B42318}
+        .m02-reservation-dialog .m02-fill-demo{border:1px solid var(--mbg-secondary);color:var(--mbg-secondary);border-radius:8px;padding:8px;font-size:12px;font-weight:600}
+        .m02-reservation-dialog .m02-privacy-notice{font-size:11px;line-height:1.5;color:var(--mbg-foreground);opacity:.85}
+        .m02-proof-card{display:grid;justify-items:center;text-align:center;gap:10px;border:2px dashed var(--mbg-secondary);border-radius:12px;padding:18px 12px;background:var(--mbg-background);color:var(--mbg-secondary)}
+        .m02-proof-card h2{font-size:24px;font-weight:800;line-height:1.2}
+        .m02-proof-card h3{font-size:21px;font-weight:800}
+        .m02-proof-demo{font-size:10px;font-weight:700;color:#B42318;letter-spacing:.06em}
+        .m02-proof-code{font-size:clamp(14px,4vw,19px);overflow-wrap:anywhere;max-width:100%;border:1px solid var(--mbg-secondary);padding:10px;background:var(--mbg-surface);border-radius:6px}
+        .m02-proof-card p{display:flex;align-items:center;justify-content:center;gap:6px}
         .m02-reservation-dialog .m02-dialog-head{gap:8px}
         .m02-reservation-dialog .m02-reservation-intro h2{font-size:clamp(23px,5vw,29px);font-weight:800;line-height:1.2;letter-spacing:-.045em;color:var(--mbg-secondary)}
         .m02-reservation-intro p{margin-top:7px;color:var(--mbg-foreground);opacity:.78}
