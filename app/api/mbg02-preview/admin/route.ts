@@ -28,7 +28,7 @@ async function forward(req:NextRequest,b?:Record<string,unknown>){
   }
   if(b?.action==="logout")return clear(reply({success:true,test_only:true,logged_out:true}))
   if(!Array.isArray(data.events)||data.events.length!==6||!Array.isArray(data.participants)||!Array.isArray(data.audit)||typeof data.admin_name!=="string"||typeof data.expires_at!=="string")return reply({success:false,code:"UPSTREAM_ERROR"},502)
-  const r=reply({success:true,test_only:true,admin_name:data.admin_name,expires_at:data.expires_at,events:data.events,participants:data.participants,audit:data.audit})
+  const r=reply({success:true,test_only:true,admin_name:data.admin_name,expires_at:data.expires_at,events:data.events,participants:data.participants,staff:Array.isArray(data.staff)?data.staff:[],audit:data.audit})
   if(b?.action==="login"){
    if(typeof data.access_token!=="string"||data.access_token.length>3800)return reply({success:false,code:"UPSTREAM_ERROR"},502)
    r.cookies.set(cookie,data.access_token,{...cookieOptions,maxAge:900})

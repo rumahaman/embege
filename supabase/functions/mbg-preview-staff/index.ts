@@ -67,32 +67,6 @@ async function rpc(name:string,args:Json){
  if(r.value?.test_only!==true)throw new Failure("DATABASE_ERROR",502);
  return r.value;
 }
-async function account(city:string){
- if(!cities.has(city))throw new Failure("INVALID_INPUT",400);
- const email="mbg-demo-"+city.toLowerCase()+"@example.com";
- const password=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","")+"!Aa9";
- const row=await request("/rest/v1/staff_preview_accounts?select=user_id&city_code=eq."+city,"GET",adminHeaders());
- if(!row.ok||!Array.isArray(row.value))throw new Failure("DATABASE_ERROR",502);
- let uid=row.value[0]?.user_id;
- // Only six fixed synthetic identities. Never allow an arbitrary account/email.
- if(uid){
-  const u=await request("/auth/v1/admin/users/"+uid,"GET",adminHeaders());
-  const user=u.value?.user??u.value;
-  if(!u.ok||user?.id!==uid||user?.email!==email||user?.app_metadata?.mbg_preview_city!==city)throw new Failure("STAFF_FORBIDDEN",403);
-  // A new demo login rotates the password; no stored or shared demo credential.
-  const changed=await request("/auth/v1/admin/users/"+uid,"PUT",adminHeaders(),{password});
-  if(!changed.ok)throw new Failure("AUTH_UNAVAILABLE",503);
- } else {
-  const created=await request("/auth/v1/admin/users","POST",adminHeaders(),{email,password,email_confirm:true,app_metadata:{mbg_preview_city:city}});
-  const user=created.value?.user??created.value;
-  if(!created.ok||!uuidAny.test(user?.id??"")||user.email!==email)throw new Failure("AUTH_UNAVAILABLE",503);
-  uid=user.id;
-  // If binding fails, this is a newly-created unassigned synthetic user only.
-  try{await rpc("mbg_preview_staff_bind",{p_city_code:city,p_user_id:uid})}
-  catch(e){await request("/auth/v1/admin/users/"+uid,"DELETE",adminHeaders()).catch(()=>null);throw e}
- }
- return {uid,email,password};
-}
 async function identity(key:string,token:string){
  if(!token||token.length>8192)throw new Failure("SESSION_EXPIRED",401);
  const u=await request("/auth/v1/user","GET",authHeaders(key,token));
@@ -109,37 +83,33 @@ async function action(key:string,token:string,kind:string,b:Json={}){
  p_query:b.query??null,p_registration_id:b.registrationId??null,p_proof:b.proof??null,p_sajak:b.sajak===true,p_stamp:b.stamp===true,p_request_id:b.requestId??null,p_agreed:b.agreed===true,p_field:b.field??"ALL"
  });
 }
-async function login(key:string,city:string){
- const a=await account(city);
- const r=await request("/auth/v1/token?grant_type=password","POST",authHeaders(key),{email:a.email,password:a.password});
- if(!r.ok||typeof r.value?.access_token!=="string"||r.value?.user?.id!==a.uid)throw new Failure("AUTH_UNAVAILABLE",503);
+async function hmac(value:string){
+ const secret=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!secret)throw new Failure("CONFIG",503);
+ const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode("mbg-staff-login:"+value))),v=>v.toString(16).padStart(2,"0")).join("");
+}
+async function login(key:string,email:string,password:string,ip:string){
+ const rate=await rpc("mbg_preview_staff_rate",{p_account_hash:await hmac("account:"+email),p_ip_hash:await hmac("ip:"+ip)});
+ if(!rate.allowed)throw new Failure("RATE_LIMIT",429);
+ const deny=async()=>{
+  const logged=await request("/rest/v1/staff_preview_security_log","POST",adminHeaders(),{action:"LOGIN_DENIED"});
+  if(!logged.ok)throw new Failure("DATABASE_ERROR",502);
+  throw new Failure("LOGIN_DENIED",401);
+ };
+ const r=await request("/auth/v1/token?grant_type=password","POST",authHeaders(key),{email,password});
+ if(!r.ok||typeof r.value?.access_token!=="string"){
+  if(r.status===429)throw new Failure("RATE_LIMIT",429);
+  if(r.status>=500)throw new Failure("AUTH_UNAVAILABLE",503);
+  return deny();
+ }
  const token=r.value.access_token;
- const session=await action(key,token,"start",{cityCode:city});
- return {token,session};
+ try{return {token,session:await action(key,token,"start")}}
+ catch(e){await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);if(e instanceof Failure&&["STAFF_FORBIDDEN","SESSION_EXPIRED"].includes(e.code))return deny();throw e}
 }
 async function logout(key:string,token:string){
  await action(key,token,"logout");
- // Local session only; no global signout of unrelated devices.
- await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token));
-}
-async function diagnostic(key:string){
- const a=await login(key,"DMK");let b:any=null;
- try {
- b=await login(key,"MDN");
- const sa=await action(key,a.token,"summary",{cityCode:"DMK"});
- const sb=await action(key,b.token,"summary",{cityCode:"MDN"});
- let denied=false;
- try{await action(key,a.token,"summary",{cityCode:"MDN"})}catch(e){denied=e instanceof Failure&&e.code==="STAFF_FORBIDDEN"}
- if(!denied||sa.city_code!=="DMK"||sb.city_code!=="MDN")throw new Failure("DIAGNOSTIC_FAILED",502);
- // Revoke app session even while the JWT is still cryptographically valid.
- await action(key,a.token,"logout");
- let revoked=false;try{await action(key,a.token,"session")}catch(e){revoked=e instanceof Failure&&e.code==="SESSION_EXPIRED"}
- if(!revoked)throw new Failure("DIAGNOSTIC_FAILED",502);
- return {test_only:true,auth_login:true,city_scope:true,cross_city_denied:true,session_revoked:true,accounts:["DMK","MDN"]};
- }finally{
- await logout(key,a.token).catch(()=>null);
- if(b)await logout(key,b.token).catch(()=>null);
- }
+ await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);
 }
 Deno.serve(async(req)=>{
  if(!await authorize(req))return reply({success:false,code:"UNAUTHORIZED_WORKLOAD"},401);
@@ -148,15 +118,17 @@ Deno.serve(async(req)=>{
  if(!key.startsWith("sb_publishable_"))return reply({success:false,code:"CONFIG"},503);
  try{
  if(req.method==="GET"){
-   if(new URL(req.url).searchParams.get("diagnostic")==="1")return reply({success:true,...await diagnostic(key)});
+   if(new URL(req.url).searchParams.has("diagnostic"))return reply({success:false,code:"DIAGNOSTIC_DISABLED"},403);
    return reply({success:true,...await action(key,req.headers.get("x-mbg-staff-token")??"","session")});
  }
  if(req.method!=="POST")return reply({success:false,code:"METHOD"},405);
  const raw=await req.text();if(raw.length>2048)throw new Failure("INVALID_INPUT",400);
  let b:any;try{b=JSON.parse(raw)}catch{throw new Failure("INVALID_INPUT",400)}
- if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","cityCode","query","registrationId","proof","sajak","stamp","requestId","agreed","field"].includes(k)))throw new Failure("INVALID_INPUT",400);
- if(b.action==="demo_login"){
-  const a=await login(key,b.cityCode);
+ if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","cityCode","query","registrationId","proof","sajak","stamp","requestId","agreed","field","email","password"].includes(k)))throw new Failure("INVALID_INPUT",400);
+ if(b.action==="login"){
+  const ip=req.headers.get("x-mbg-client-ip")||"";
+  if(Object.keys(b).some(k=>!["action","email","password"].includes(k))||typeof b.email!=="string"||b.email.length>254||!b.email.includes("@")||typeof b.password!=="string"||b.password.length<1||b.password.length>256||!ip||ip.length>64)throw new Failure("INVALID_INPUT",400);
+  const a=await login(key,b.email.trim().toLowerCase(),b.password,ip);
   return reply({success:true,...a.session,access_token:a.token});
  }
  const token=req.headers.get("x-mbg-staff-token")??"";
