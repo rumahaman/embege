@@ -79,8 +79,8 @@ async function identity(key:string,token:string){
 }
 async function action(key:string,token:string,kind:string,b:Json={}){
  const i=await identity(key,token);
- const r=await request("/rest/v1/rpc/mbg_release_staff","POST",adminHeaders(),{p_uid:i.uid,p_sid:i.sid,p_action:kind,p_city:b.cityCode??null,p_exp:new Date(i.exp*1000).toISOString(),p_data:{query:b.query??null,field:b.field??null,registrationId:b.registrationId??null,proof:b.proof??null,sajak:b.sajak===true,stamp:b.stamp===true}});
- if(!r.ok){const code=["RELEASE_DISABLED","STAFF_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","DESK_STEPS_REQUIRED"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="STAFF_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="DATABASE_ERROR"?502:400);}
+ const r=await request("/rest/v1/rpc/mbg_release_staff","POST",adminHeaders(),{p_uid:i.uid,p_sid:i.sid,p_action:kind,p_city:b.cityCode??null,p_exp:new Date(i.exp*1000).toISOString(),p_data:kind==="ots"?{requestId:b.requestId,name:b.name,whatsapp:b.whatsapp,email:b.email,instagram:b.instagram,sajakAgreed:b.sajakAgreed,identityAgreed:b.identityAgreed,privacyAgreed:b.privacyAgreed,privacyVersion:b.privacyVersion}:{query:b.query??null,field:b.field??null,registrationId:b.registrationId??null,proof:b.proof??null,sajak:b.sajak===true,stamp:b.stamp===true}});
+ if(!r.ok){const code=["RELEASE_DISABLED","STAFF_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","RATE_LIMIT","IDEMPOTENCY_CONFLICT","EVENT_NOT_FOUND"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="STAFF_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="RATE_LIMIT"?429:code==="DATABASE_ERROR"?502:400);}
  return r.value;
 }
 Deno.serve(async req=>{
@@ -105,6 +105,10 @@ Deno.serve(async req=>{
  if(b.action==="logout"){
   if(Object.keys(b).length!==1)throw new Failure("INVALID_INPUT",400);
   await action(key,token,"logout");await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);return reply({success:true,logged_out:true});
+ }
+ if(b.action==="ots"){
+  if(Deno.env.get("MBG_RELEASE_OTS_ENABLED")!=="true"||!cities.has(b.cityCode)||Object.keys(b).some(k=>!["action","cityCode","requestId","name","whatsapp","email","instagram","sajakAgreed","identityAgreed","privacyAgreed","privacyVersion"].includes(k)))throw new Failure("RELEASE_DISABLED",503);
+  return reply({success:true,...await action(key,token,"ots",b)});
  }
  if(!["summary","search","confirm","roster"].includes(b.action)||!cities.has(b.cityCode)||Object.keys(b).some(k=>!["action","cityCode","query","field","registrationId","proof","sajak","stamp"].includes(k)))throw new Failure("INVALID_INPUT",400);
  return reply({success:true,...await action(key,token,b.action,b)});
