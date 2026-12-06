@@ -50,7 +50,7 @@ function syncMbgEmailWorker(){
   const gate=mbgEmailCall("begin",ids);
   if(gate.authorized_once!==true)throw Error("SEND_GATE_DENIED");
   sendInvoked=true;
-  MailApp.sendEmail({to:owner,subject:claim.subject,body:claim.text,htmlBody:claim.html,name:"Badan Gigs Nasional [STAGING]"});
+  MailApp.sendEmail({to:owner,subject:claim.subject,body:claim.text,htmlBody:claim.html,name:"Manggung Bergizi Gratis"});
   submitted=true;
   // MailApp returns void: SUBMITTED means accepted by MailApp, not delivered to inbox.
   mbgEmailCall("finish",{...ids,outcome:"SUBMITTED"});
