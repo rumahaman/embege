@@ -130,10 +130,47 @@ async function createStaff(key:string,token:string,b:any){
  try{return await adminRpc(i.uid,i.sid,"snapshot",i.exp)}
  catch{throw new Failure("STAFF_CREATE_UNCERTAIN",503)}
 }
+function parseOps(b:any){
+ if(!b||typeof b!=="object"||Array.isArray(b)||b.action!=="ops"||Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!b.data||typeof b.data!=="object"||Array.isArray(b.data))return null;
+ const {operation,...d}=b.data as Record<string,any>;
+ const spec:Record<string,{required:string[];optional:string[];scoped:boolean}>={
+ snapshot:{required:[],optional:[],scoped:false},
+ inventory_add:{required:["name","quantity"],optional:["pic"],scoped:false},
+ inventory_check:{required:["id","quantity","phase","condition"],optional:["note"],scoped:true},
+ merch_add:{required:["name","quantity","price"],optional:["variant"],scoped:false},
+ merch_sale:{required:["id","quantity","payment","request_id"],optional:[],scoped:true},
+ incident_add:{required:["name","note","severity","pic"],optional:[],scoped:true},
+ incident_update:{required:["id","status"],optional:["note"],scoped:true},
+ report_save:{required:[],optional:["note"],scoped:true},
+ staff_edit:{required:["id","name"],optional:[],scoped:true},
+ staff_revoke:{required:["id"],optional:[],scoped:true}
+ };
+ if(typeof operation!=="string"||!Object.hasOwn(spec,operation))return null;
+ const rule=spec[operation];
+ if(rule.scoped?!["DMK","MDN","SBY","TSK","SKB","BGR"].includes(b.cityCode):Object.hasOwn(b,"cityCode"))return null;
+ if(Object.keys(d).some(k=>![...rule.required,...rule.optional].includes(k))||rule.required.some(k=>!Object.hasOwn(d,k)))return null;
+ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+ for(const [k,v] of Object.entries(d)){
+  if(k==="quantity"||k==="price"){
+   if(typeof v!=="string"&&typeof v!=="number")return null;
+   if(!/^[0-9]{1,9}$/.test(String(v))||!Number.isSafeInteger(Number(v)))return null;
+   const limits=k==="price"?[0,100000000]:operation==="merch_add"?[0,100000]:operation==="inventory_check"?[0,10000]:[1,10000];
+   if(Number(v)<limits[0]||Number(v)>limits[1])return null;
+  }else{
+   if(typeof v!=="string")return null;
+   if(k==="id"&&!uuid.test(v))return null;
+   if(k==="request_id"&&!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v))return null;
+   if(k==="name"&&(v.trim().length<2||v.trim().length>100||/[\u0000-\u001f\u007f]/.test(v)))return null;
+   if(k==="pic"&&v.length>100||k==="variant"&&v.length>60||k==="note"&&v.length>1500)return null;
+   if(k==="phase"&&!["LOAD_IN","LOAD_OUT"].includes(v)||k==="condition"&&!["OK","DAMAGED","MISSING"].includes(v)||k==="payment"&&!["CASH","QRIS","TRANSFER"].includes(v)||k==="severity"&&!["LOW","MEDIUM","HIGH"].includes(v)||k==="status"&&!["OPEN","IN_PROGRESS","RESOLVED"].includes(v))return null;
+  }
+ }
+ if(operation==="incident_add"&&(!d.note.trim()||!d.pic.trim())||operation==="incident_update"&&d.status==="RESOLVED"&&!d.note?.trim())return null;
+ return b;
+}
 async function operations(key:string,token:string,b:Json){
- if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||(b.cityCode!=null&&!cities.has(b.cityCode))||!b.data||typeof b.data!=="object"||Array.isArray(b.data))throw new Failure("INVALID_INPUT",400);
- const {operation,...data}=b.data;
- if(!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save","staff_edit","staff_revoke"].includes(operation))throw new Failure("INVALID_INPUT",400);
+ const input=parseOps(b);if(!input)throw new Failure("INVALID_INPUT",400);
+ const {operation,...data}=input.data;
  const i=await identity(key,token);
  const r=await request("/rest/v1/rpc/mbg_ops_center","POST",adminHeaders(),{p_uid:i.uid,p_sid:i.sid,p_action:operation,p_city:b.cityCode??null,p_data:data});
  if(!r.ok){const code=["ROLE_DENIED","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STAFF_NOT_FOUND","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="ROLE_DENIED"?403:code==="SESSION_EXPIRED"?401:code==="DATABASE_ERROR"?502:["INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT","REAL_EDITION_LOCKED"].includes(code)?409:400)}

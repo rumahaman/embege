@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import {parseOps} from "@/lib/mbg02-ops-contract.mjs"
 import {parseStaffCreate} from "@/lib/mbg02-staff-create.mjs"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
@@ -53,8 +54,8 @@ export async function POST(req:NextRequest){
   }else if(b.action==="logout"){
    if(Object.keys(b).length!==1)return reply({success:false,code:"INVALID_INPUT"},400)
   }else if(b.action==="ops"){
-   if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||(b.cityCode!=null&&!cities.has(b.cityCode))||!b.data||typeof b.data!=="object"||Array.isArray(b.data)||!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save","staff_edit","staff_revoke"].includes(b.data.operation))return reply({success:false,code:"INVALID_INPUT"},400)
-   return forward(req,b)
+   const input=parseOps(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400)
+   return forward(req,input)
   }else if(b.action==="staff_create"){
    const input=parseStaffCreate(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400)
    return forward(req,input)
