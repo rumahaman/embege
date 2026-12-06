@@ -260,7 +260,6 @@ export function Period02Home() {
               <h2>Apa itu Manggung Bergizi Gratis<span>?</span></h2>
               <div className="m02-rule"/>
               <p className="m02-manifesto">Manggung Bergizi Gratis adalah keresahan yang tidak disubsidi negara.</p>
-              <p className="m02-copy">Bukan tentang besarnya panggung, melainkan dekatnya perjumpaan.</p>
             </div>
           </div>
         </section>

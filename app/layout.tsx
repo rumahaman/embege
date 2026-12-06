@@ -12,7 +12,7 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: "MBG 0.2 — Development Preview",
-  description: "Manggung Bergizi Gratis 0.2 — Intimate Show-nya Aldy Amis. 14–19 Desember 2026.",
+  description: "Manggung Bergizi Gratis, Intimate Show-nya Aldy Amis. Periode 02, 14–19 Desember 2026.",
   robots: { index: false, follow: false },
   icons: { icon: "/brand/mbg-02/logo.webp" },
 }
