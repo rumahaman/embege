@@ -13,6 +13,8 @@ function run(scenario){
     PropertiesService:{getScriptProperties:()=>({getProperty:()=>owner})},
     LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
     MailApp:{getRemainingDailyQuota:()=>scenario==='quota'?0:1,sendEmail(msg){
+      assert.equal(msg.name,'Manggung Bergizi Gratis')
+      assert.match(msg.subject,/^\[STAGING\] /)
       sent.push(msg.to)
       if(scenario==='lost-send')throw Error()
     }}
