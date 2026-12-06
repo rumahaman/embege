@@ -72,10 +72,20 @@ export default function CheckInPage(){
  }
  async function confirm(s:Session,p:Participant){
   const r=await call({action:"confirm",cityCode:s.city_code,registrationId:p.id,proof,sajak,stamp})
-  setSelected({...p,checked_in:true,checked_in_at:r.checked_in_at,proof_method:proof,sajak_received_at:r.checked_in_at,stamp_applied_at:r.checked_in_at})
-  setParticipants(old=>old.map(x=>x.id===p.id?{...x,checked_in:true,checked_in_at:r.checked_in_at}:x))
+  // Mark the confirmed result immediately; never invent proof or timestamps on replay.
+  const confirmed={...p,checked_in:true,checked_in_at:r.checked_in_at}
+  setSelected(confirmed)
+  setParticipants(old=>old.map(x=>x.id===p.id?confirmed:x))
   setNotice(r.already_checked_in?"Peserta telah tercatat hadir sebelumnya.":"Check-in uji berhasil. Peserta dapat masuk.")
-  await refresh(s)
+  try {
+   const latest=await call({action:"search",cityCode:s.city_code,query:p.reservation_number,field:"CODE"})
+   const authoritative:Participant|undefined=latest.participants?.find((x:Participant)=>x.id===p.id)
+   if(authoritative){setSelected(authoritative);setParticipants(old=>old.map(x=>x.id===p.id?authoritative:x))}
+   await refresh(s)
+  } catch(e) {
+   if(e instanceof Error&&e.name==="SESSION_EXPIRED")throw e
+   setNotice("Check-in telah tersimpan. Perbarui angka atau cari ulang untuk memuat detail terbaru.")
+  }
  }
  return <main className="m02" style={{minHeight:"100vh",background:"#F5E8CE"}}>
   <div className="m02-dev">DEVELOPMENT PREVIEW · DATA DUMMY · BUKAN CHECK-IN ACARA</div>
