@@ -21,6 +21,10 @@ export function proxy(request: NextRequest) {
   if (path === "/api/mbg02-preview/release-diagnostic" && request.method === "GET" &&
       process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "development-mbg-002" &&
       process.env.MBG_STAGING_REGISTRATION_ENABLED === "true") return NextResponse.next()
+  if ((path==="/check-in" || path==="/api/mbg02-staff") &&
+      process.env.VERCEL_ENV==="production" && process.env.VERCEL_GIT_COMMIT_REF==="main" &&
+      (request.method==="GET" || (path==="/api/mbg02-staff" && request.method==="POST" && process.env.MBG_PRODUCTION_STAFF_ENABLED==="true"))) return NextResponse.next()
+  if (path==="/api/mbg02-preview/health" && request.method==="GET" && process.env.VERCEL_ENV==="preview" && process.env.VERCEL_GIT_COMMIT_REF==="development-mbg-002" && process.env.MBG_STAGING_STAFF_ENABLED==="true") return NextResponse.next()
   if (path === "/api/mbg02-events" && request.method === "GET" &&
       process.env.VERCEL_ENV === "production" && process.env.VERCEL_GIT_COMMIT_REF === "main") return NextResponse.next()
   if (path === "/api/mbg02-registration" && request.method === "POST" &&

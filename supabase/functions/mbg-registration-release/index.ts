@@ -52,6 +52,12 @@ Deno.serve(async (req)=>{
  try{
   let rpc:string,args:Record<string,unknown>;
   if(isStaging){
+   if(req.method==="GET"&&new URL(req.url).searchParams.get("health")==="1"){
+    const res=await fetch(PROJECT_URL+"/rest/v1/rpc/mbg_release_health",{method:"POST",headers:adminHeaders(),body:"{}",redirect:"error",signal:AbortSignal.timeout(10000)});
+    const data=await res.json();
+    if(!res.ok||data?.environment!=="STAGING")return reply({success:false,code:"DATABASE_ERROR"},502);
+    return reply({success:true,test_only:true,...data});
+   }
    if(req.method!=="GET"||new URL(req.url).searchParams.get("diagnostic")!=="1")return reply({success:false,code:"RELEASE_DISABLED"},503);
    rpc="mbg_release_diagnostic";args={};
   }else{
