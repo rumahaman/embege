@@ -13,9 +13,14 @@ export function proxy(request: NextRequest) {
       process.env.VERCEL_GIT_COMMIT_REF === "development-mbg-002" &&
       process.env.MBG_STAGING_STAFF_ENABLED === "true" &&
       (request.method === "GET" || (path === "/api/mbg02-preview/staff" && request.method === "POST"))) return NextResponse.next()
+  if ((path === "/admin" || path === "/api/mbg02-preview/admin") &&
+      process.env.VERCEL_ENV === "preview" &&
+      process.env.VERCEL_GIT_COMMIT_REF === "development-mbg-002" &&
+      process.env.MBG_STAGING_STAFF_ENABLED === "true" &&
+      (request.method === "GET" || (path === "/api/mbg02-preview/admin" && request.method === "POST"))) return NextResponse.next()
   if (path.startsWith("/api/")) {
     return NextResponse.json({ success: false, message: "API disabled in preview." }, { status: 503, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } })
   }
   return NextResponse.redirect(new URL("/?preview=check-in-disabled", request.url))
 }
-export const config = { matcher: ["/api/:path*", "/check-in/:path*"] }
+export const config = { matcher: ["/api/:path*", "/check-in/:path*", "/admin/:path*"] }
