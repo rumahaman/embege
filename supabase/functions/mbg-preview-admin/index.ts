@@ -75,7 +75,7 @@ async function adminRpc(uid:string,sid:string,kind:string,exp:number,b:Json={}){
  });
  if(!r.ok){
   const code=r.value?.message;
-  if(["ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND"].includes(code))throw new Failure(code,code==="ADMIN_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="STALE_EVENT"||code==="REAL_EDITION_LOCKED"?409:400);
+  if(["ROLE_DENIED","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND"].includes(code))throw new Failure(code,code==="ADMIN_FORBIDDEN"||code==="ROLE_DENIED"?403:code==="SESSION_EXPIRED"?401:code==="STALE_EVENT"||code==="REAL_EDITION_LOCKED"?409:400);
   throw new Failure("DATABASE_ERROR",502);
  }
  if(r.value?.test_only!==true)throw new Failure("DATABASE_ERROR",502);
@@ -107,7 +107,8 @@ async function createStaff(key:string,token:string,b:any){
  const input=parseStaffCreate(b);
  if(!input)throw new Failure("INVALID_INPUT",400);
  const i=await identity(key,token);
- await adminRpc(i.uid,i.sid,"snapshot",i.exp);
+ const admin=await adminRpc(i.uid,i.sid,"snapshot",i.exp);
+ if(admin.role!=="SUPER_ADMIN")throw new Failure("ROLE_DENIED",403);
  const {name,email,password}=input.data;
  let created;
  try{
@@ -128,6 +129,16 @@ async function createStaff(key:string,token:string,b:any){
  }catch{throw new Failure("STAFF_CREATE_UNCERTAIN",503)}
  try{return await adminRpc(i.uid,i.sid,"snapshot",i.exp)}
  catch{throw new Failure("STAFF_CREATE_UNCERTAIN",503)}
+}
+async function operations(key:string,token:string,b:Json){
+ if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||(b.cityCode!=null&&!cities.has(b.cityCode))||!b.data||typeof b.data!=="object"||Array.isArray(b.data))throw new Failure("INVALID_INPUT",400);
+ const {operation,...data}=b.data;
+ if(!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save","staff_edit","staff_revoke"].includes(operation))throw new Failure("INVALID_INPUT",400);
+ const i=await identity(key,token);
+ const r=await request("/rest/v1/rpc/mbg_ops_center","POST",adminHeaders(),{p_uid:i.uid,p_sid:i.sid,p_action:operation,p_city:b.cityCode??null,p_data:data});
+ if(!r.ok){const code=["ROLE_DENIED","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STAFF_NOT_FOUND","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="ROLE_DENIED"?403:code==="SESSION_EXPIRED"?401:code==="DATABASE_ERROR"?502:["INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT","REAL_EDITION_LOCKED"].includes(code)?409:400)}
+ if(r.value?.test_only!==true)throw new Failure("DATABASE_ERROR",502);
+ return r.value;
 }
 Deno.serve(async(req)=>{
  if(!await authorize(req))return reply({success:false,code:"UNAUTHORIZED_WORKLOAD"},401);
@@ -156,6 +167,7 @@ Deno.serve(async(req)=>{
    await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);
    return reply({success:true,test_only:true,logged_out:true});
   }
+  if(b.action==="ops")return reply({success:true,test_only:true,ops:await operations(key,token,b)});
   if(b.action==="staff_create")return reply({success:true,...await createStaff(key,token,b)});
   if(!["save_event","staff_active"].includes(b.action)||Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))throw new Failure("INVALID_INPUT",400);
   return reply({success:true,...await action(key,token,b.action,b)});
