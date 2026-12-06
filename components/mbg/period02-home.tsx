@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import { useEffect, useRef, useState } from "react"
-import { ArrowRight, ArrowUpRight, CalendarDays, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
+import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
 
 const ASSET = "/brand/mbg-02/"
 const events = [
@@ -13,6 +13,7 @@ const events = [
   { city: "Sukabumi", date: 18, venue: "Literastreet Coffee" },
   { city: "Bogor", date: 19, venue: "Creofil Social Hub" },
 ]
+const eventDays = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 const links = [
   ["#lokasi-acara", "Lokasi Acara"], ["#tentang-acara", "Tentang Acara"],
   ["#setor-sajak", "$etor $ajak"], ["#kontak", "Kontak"],
@@ -37,6 +38,8 @@ function Art({ file, alt, width, height, className, priority = false, sizes = "(
 export function Period02Home() {
   const [menu, setMenu] = useState(false)
   const [city, setCity] = useState("")
+  const [selectedEventIndex, setSelectedEventIndex] = useState(0)
+  const selectedEvent = events[selectedEventIndex]
   const [complete, setComplete] = useState(false)
   const [word, setWord] = useState(0)
   const [photo, setPhoto] = useState<number | null>(null)
@@ -97,33 +100,102 @@ export function Period02Home() {
             </div>
           </div>
         </section>
-        {/* B: Editorial Journey */}
+        {/* C: Interactive City Explorer */}
         <section id="lokasi-acara" className="m02-section m02-surface">
           <div className="m02-wrap">
             <p className="m02-eyebrow">Rute Perjalanan MBG / 02</p>
             <h2>Pilih Kota, Temui di Sana<span>.</span></h2>
             <p className="m02-copy">Enam kota, enam ruang temu — dari toko buku hingga ruang literasi.</p>
-            <div className="m02-route-art">
-              <Art file="van.webp" alt="Ilustrasi perjalanan van MBG dengan musisi di atap" width={1000} height={798} className="m02-van"/>
-              <div className="m02-route-cities">
-                <ul className="m02-city-names" aria-label="Kota tujuan MBG 0.2">{events.map((e,i) => <li key={e.city}><a href={"#venue-" + e.date} aria-label={e.city + ", " + e.date + " Desember, " + (e.venue || ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][i])}><span className="m02-city-label">{e.city}</span><span className="m02-city-detail">{e.venue || ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][i]}</span></a></li>)}</ul>
-                <div className="m02-route-line">{events.map(e => <a href={"#venue-" + e.date} key={e.city}><span aria-hidden="true"/><b>{e.date} Des</b><small>{e.city}</small></a>)}</div>
+
+            <div className="m02-explorer-intro">
+              <Art file="van.webp" alt="Ilustrasi perjalanan van MBG dengan musisi di atap" width={1000} height={798} className="m02-explorer-van" sizes="(max-width: 767px) 55vw, 32vw"/>
+              <div className="m02-explorer-summary">
+                <span className="m02-explorer-period">PERIODE 02 / 2026</span>
+                <h3>6 Kota. 6 Hari.</h3>
+                <p><CalendarDays size={18} aria-hidden="true"/> 14–19 Desember 2026</p>
               </div>
             </div>
-            <div className="m02-venues">
-              {events.map(e => <article id={"venue-" + e.date} className="m02-venue" key={e.city}>
-                <div className="m02-venue-art"><span>{e.date}<small>DES</small></span><b>{e.city}</b><MapPin size={22}/></div>
-                <div className="m02-venue-body">
-                  <p className="m02-eyebrow">14–19 Desember / Periode 02</p>
-                  <h3>{e.city}</h3>
-                  <p className="m02-venue-name">{e.venue || "Nama venue menyusul"}</p>
-                  <p className="m02-muted">Jam & lokasi detail menyusul</p>
-                  {reserve(e.city, "Reservasi (demo)")}
-                  <span className="m02-location-pending">Lihat lokasi — menunggu link Maps</span>
-                </div>
-              </article>)}
+
+            <div className="m02-explorer-label"><h3>Pilih kota pertunjukan</h3><span>{selectedEventIndex + 1} / {events.length}</span></div>
+            <div className="m02-explorer-choices" role="group" aria-label="Pilih kota pertunjukan MBG 0.2">
+              {events.map((e, i) => (
+                <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onClick={() => setSelectedEventIndex(i)}>
+                  <span>{e.date} Des · {eventDays[i]}</span>
+                  <strong>{e.city}</strong>
+                  {selectedEventIndex === i && <Check className="m02-explorer-check" size={16} aria-hidden="true"/>}
+                </button>
+              ))}
             </div>
+
+            <article id="m02-explorer-detail" className="m02-explorer-detail" aria-label={"Detail pertunjukan " + selectedEvent.city}>
+              <div className="m02-explorer-cover">
+                <MapPin size={36} strokeWidth={1.5} aria-hidden="true"/>
+                <span>MBG / 02</span>
+                <strong>{selectedEvent.city}</strong>
+                <p>Foto venue menyusul</p>
+              </div>
+              <div className="m02-explorer-info">
+                <div aria-live="polite" aria-atomic="true">
+                  <div className="m02-explorer-title">
+                    <div className="m02-explorer-date"><strong>{selectedEvent.date}</strong><span>DES</span></div>
+                    <div><h3>{selectedEvent.city}</h3><p className="m02-explorer-venue">{selectedEvent.venue || "Nama venue menyusul"}</p></div>
+                  </div>
+                  <div className="m02-explorer-facts">
+                    <p><CalendarDays size={19} aria-hidden="true"/><span>{eventDays[selectedEventIndex]}, {selectedEvent.date} Desember 2026</span></p>
+                    <p><Clock size={19} aria-hidden="true"/><span>Jam pertunjukan menyusul</span></p>
+                    <p><MapPin size={19} aria-hidden="true"/><span>Alamat lengkap menyusul</span></p>
+                  </div>
+                </div>
+                <div className="m02-explorer-actions">
+                  {reserve(selectedEvent.city, "Reservasi " + selectedEvent.city + " (demo)")}
+                  <span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>
+                </div>
+              </div>
+            </article>
           </div>
+          <style>{`
+            /* City Explorer — scoped to Lokasi Acara, existing palette and typeface */
+            #lokasi-acara .m02-explorer-intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(20px,5vw,70px);margin:28px 0 32px}
+            #lokasi-acara .m02-explorer-van{width:100%;max-width:430px;max-height:300px;object-fit:contain;justify-self:center}
+            #lokasi-acara .m02-explorer-summary{display:grid;gap:12px;justify-items:start;min-width:0}
+            #lokasi-acara .m02-explorer-period{font-size:12px;font-weight:700;letter-spacing:.11em;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-summary h3{font-size:clamp(26px,4vw,52px);font-weight:800;line-height:1.1;letter-spacing:-.045em;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-summary p{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-summary p svg{flex-shrink:0;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+            #lokasi-acara .m02-explorer-label h3{font-size:15px;font-weight:600;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-label>span{font-size:12px;color:var(--mbg-secondary);font-variant-numeric:tabular-nums}
+            #lokasi-acara .m02-explorer-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:20px}
+            #lokasi-acara .m02-explorer-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:76px;padding:12px;border:1px solid var(--mbg-secondary);border-radius:8px;background:var(--mbg-background);color:var(--mbg-secondary);text-align:left;transition:background .18s,color .18s}
+            #lokasi-acara .m02-explorer-choice>span{font-size:11px;font-weight:500;color:var(--mbg-foreground);line-height:1.4}
+            #lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,1.25vw,15px);font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]{background:var(--mbg-secondary);color:var(--mbg-surface)}
+            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]>span{color:var(--mbg-surface)}
+            #lokasi-acara .m02-explorer-choice:not([aria-pressed="true"]):hover{background:var(--mbg-surface);border-color:var(--mbg-secondary);box-shadow:inset 0 0 0 1px var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-check{position:absolute;right:8px;top:8px;width:12px;height:12px}
+            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]>span{padding-right:10px}
+            #lokasi-acara .m02-explorer-detail{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);background:var(--mbg-background);border:1px solid #252B8035;border-radius:12px;overflow:hidden}
+            #lokasi-acara .m02-explorer-cover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:290px;padding:30px 18px;gap:10px;background:#252B8010;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-cover::before{content:"";position:absolute;inset:14px;border:1px dashed #252B8050;border-radius:6px;pointer-events:none}
+            #lokasi-acara .m02-explorer-cover>span{font-size:11px;font-weight:600;letter-spacing:.12em}
+            #lokasi-acara .m02-explorer-cover>strong{font-size:clamp(22px,3vw,38px);font-weight:800;letter-spacing:-.04em;overflow-wrap:anywhere;max-width:100%}
+            #lokasi-acara .m02-explorer-cover>p{font-size:12px;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-info{padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0}
+            #lokasi-acara .m02-explorer-title{display:flex;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid #29252426}
+            #lokasi-acara .m02-explorer-date{min-width:60px;display:flex;flex-direction:column;line-height:1.05;align-items:center;color:var(--mbg-secondary);border-right:2px solid var(--mbg-primary);padding-right:16px;flex-shrink:0}
+            #lokasi-acara .m02-explorer-date>strong{font-size:44px;font-weight:800;letter-spacing:-.06em}
+            #lokasi-acara .m02-explorer-date>span{font-size:11px;font-weight:700;letter-spacing:.1em;margin-top:5px}
+            #lokasi-acara .m02-explorer-title h3{font-size:clamp(22px,2.7vw,32px);font-weight:800;color:var(--mbg-secondary);overflow-wrap:anywhere}
+            #lokasi-acara .m02-explorer-venue{font-size:14px;font-weight:500;margin-top:5px!important}
+            #lokasi-acara .m02-explorer-facts{display:grid;gap:13px;padding-top:20px}
+            #lokasi-acara .m02-explorer-facts p{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-facts svg{flex-shrink:0;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-actions{display:grid;gap:10px}
+            #lokasi-acara .m02-explorer-actions .m02-btn{width:100%;white-space:normal;text-align:center}
+            @media(max-width:950px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(3,minmax(0,1fr))}#lokasi-acara .m02-explorer-choice>strong{font-size:15px}}
+            @media(max-width:767px){#lokasi-acara .m02-explorer-intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:24px 0}#lokasi-acara .m02-explorer-van{max-height:210px}#lokasi-acara .m02-explorer-summary{gap:8px}#lokasi-acara .m02-explorer-period{font-size:10px}#lokasi-acara .m02-explorer-summary p{font-size:11px}#lokasi-acara .m02-explorer-summary p svg{width:15px}#lokasi-acara .m02-explorer-choices{gap:8px}#lokasi-acara .m02-explorer-choice{min-height:70px;padding:10px 8px}#lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,3.4vw,14px)}#lokasi-acara .m02-explorer-choice>span{font-size:10px}#lokasi-acara .m02-explorer-check{right:4px;top:5px;width:10px;height:10px}#lokasi-acara .m02-explorer-detail{grid-template-columns:1fr}#lokasi-acara .m02-explorer-cover{min-height:155px;padding:24px 14px;gap:5px}#lokasi-acara .m02-explorer-cover>svg{width:26px;height:26px}#lokasi-acara .m02-explorer-info{padding:20px;gap:20px}}
+            @media(max-width:340px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+          `}</style>
         </section>
         {/* B: Editorial Journey */}
         <section id="tentang-acara" className="m02-section m02-cream">
