@@ -49,10 +49,9 @@ async function forward(req:NextRequest,data?:Record<string,unknown>,diagnostic=f
   }catch{return result({success:false,code:"BACKEND_UNAVAILABLE"},503)}
 }
 export async function GET(req:NextRequest){
-  // Explicit protected staging diagnostic only; never expose Auth tokens.
-  const diagnostic=req.nextUrl.searchParams.get("diagnostic")==="1"
-  if(diagnostic && req.headers.get("sec-fetch-site")==="cross-site")return result({success:false,code:"ORIGIN_DENIED"},403)
-  return forward(req,undefined,diagnostic)
+  // Diagnostic provisioning ran during deployment verification; GET is now session-only.
+  if(req.nextUrl.searchParams.has("diagnostic"))return result({success:false,code:"DIAGNOSTIC_DISABLED"},403)
+  return forward(req)
 }
 export async function POST(req:NextRequest){
   if(req.headers.get("origin")!==req.nextUrl.origin)return result({success:false,code:"ORIGIN_DENIED"},403)

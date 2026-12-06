@@ -70,7 +70,7 @@ async function rpc(name:string,args:Json){
 async function account(city:string){
  if(!cities.has(city))throw new Failure("INVALID_INPUT",400);
  const email="mbg-demo-"+city.toLowerCase()+"@example.com";
- const password=crypto.randomUUID()+crypto.randomUUID()+"!Aa9";
+ const password=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","")+"!Aa9";
  const row=await request("/rest/v1/staff_preview_accounts?select=user_id&city_code=eq."+city,"GET",adminHeaders());
  if(!row.ok||!Array.isArray(row.value))throw new Failure("DATABASE_ERROR",502);
  let uid=row.value[0]?.user_id;
