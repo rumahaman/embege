@@ -55,6 +55,17 @@ Deno.serve(async (req)=>{
    if(req.method!=="GET"||new URL(req.url).searchParams.get("diagnostic")!=="1")return reply({success:false,code:"RELEASE_DISABLED"},503);
    rpc="mbg_release_diagnostic";args={};
   }else{
+   if(req.method==="GET"&&new URL(req.url).searchParams.get("events")==="1"){
+    const config=await fetch(PROJECT_URL+"/rest/v1/mbg_release_config?select=environment,registration_enabled,privacy_version&singleton=eq.true",{headers:adminHeaders(),redirect:"error",signal:AbortSignal.timeout(8000)});
+    const cfg=await config.json();
+    if(!config.ok||!Array.isArray(cfg)||cfg.length!==1)return reply({success:false,code:"DATABASE_ERROR"},502);
+    const available=cfg[0].environment==="PRODUCTION"&&cfg[0].registration_enabled===true&&cfg[0].privacy_version==="mbg02-v1";
+    const query=new URLSearchParams({select:"city_code,city_name,event_date,venue_name,venue_address,maps_url,starts_at,registration_status",edition_id:"eq.MBG-002",order:"event_date.asc"});
+    const res=await fetch(PROJECT_URL+"/rest/v1/events?"+query,{headers:adminHeaders(),redirect:"error",signal:AbortSignal.timeout(8000)});
+    const rows=await res.json();
+    if(!res.ok||!Array.isArray(rows)||rows.length!==6||new Set(rows.map(r=>r.city_code)).size!==6||rows.some(r=>!cities.has(r.city_code)))return reply({success:false,code:"DATABASE_ERROR"},502);
+    return reply({success:true,test_only:false,events:rows.map(r=>({...r,registration_status:available&&r.registration_status==="OPEN"?"OPEN":"CLOSED"}))});
+   }
    if(req.method!=="POST")return reply({success:false,code:"METHOD"},405);
    if(!req.headers.get("content-type")?.startsWith("application/json"))return reply({success:false,code:"INVALID_INPUT"},415);
    const raw=await req.text();if(new TextEncoder().encode(raw).length>4096)return reply({success:false,code:"INVALID_INPUT"},413);

@@ -9,7 +9,7 @@ function reply(body:unknown,status=200){return NextResponse.json(body,{status,he
 export async function POST(req:NextRequest){
  // Fail closed before reading any attendee data; no preview or staging writes.
  const target=releaseTarget(process.env)
- if(!target)return reply({success:false,code:"RELEASE_DISABLED"},503)
+ if(!target||process.env.MBG_PRODUCTION_PRIVACY_APPROVED!=="mbg02-v1"||!process.env.MBG_PRODUCTION_TURNSTILE_SITE_KEY)return reply({success:false,code:"RELEASE_DISABLED"},503)
  if(req.headers.get("origin")!==target.origin||req.nextUrl.origin!==target.origin)return reply({success:false,code:"ORIGIN_DENIED"},403)
  if(req.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json")return reply({success:false,code:"INVALID_INPUT"},415)
  const oidc=req.headers.get("x-vercel-oidc-token"),ip=req.headers.get("x-vercel-forwarded-for")?.trim()||""
