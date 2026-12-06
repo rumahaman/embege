@@ -18,6 +18,12 @@ export function proxy(request: NextRequest) {
       process.env.VERCEL_GIT_COMMIT_REF === "development-mbg-002" &&
       process.env.MBG_STAGING_STAFF_ENABLED === "true" &&
       (request.method === "GET" || (path === "/api/mbg02-preview/admin" && request.method === "POST"))) return NextResponse.next()
+  if (path === "/api/mbg02-preview/release-diagnostic" && request.method === "GET" &&
+      process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "development-mbg-002" &&
+      process.env.MBG_STAGING_REGISTRATION_ENABLED === "true") return NextResponse.next()
+  if (path === "/api/mbg02-registration" && request.method === "POST" &&
+      process.env.VERCEL_ENV === "production" && process.env.VERCEL_GIT_COMMIT_REF === "main" &&
+      process.env.MBG_PRODUCTION_REGISTRATION_ENABLED === "true") return NextResponse.next()
   if (path.startsWith("/api/")) {
     return NextResponse.json({ success: false, message: "API disabled in preview." }, { status: 503, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } })
   }
