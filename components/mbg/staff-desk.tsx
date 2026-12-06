@@ -53,10 +53,11 @@ export function StaffDesk({demo,enabled}:{demo:boolean;enabled:boolean}){
  const seconds=session?.expires_at?Math.max(0,Math.ceil((new Date(session.expires_at).getTime()-now)/1000)):0
  const expired=!!session&&seconds===0
  function resetDesk(){setParticipants([]);setSearched(false);setMatchCount(0);setTruncated(false);setSelected(null);setProof("");setSajak(false);setStamp(false);setOtsOpen(false);setAgreed(false);setOtsCode("");setOtsFields({name:"",whatsapp:"",email:"",instagram:""});setOtsIdentity(false);setOtsPrivacy(false);setOtsLocked(false);otsReq.current="";setQuery("");setField("ALL");setTab("desk")}
+ useEffect(()=>{if(expired){setSession(null);resetDesk();setError("Sesi berakhir. Masuk kembali.")}},[expired])
  async function run(fn:()=>Promise<void>){
   if(lock.current)return
   lock.current=true;setBusy(true);setError("");setNotice("")
-  try{await fn()}catch(e){if(e instanceof Error){setError(e.message);if(e.name==="SESSION_EXPIRED"){setSession(null);resetDesk()}}else setError("Terjadi kesalahan.")}
+  try{await fn()}catch(e){if(e instanceof Error){setError(e.message);if(["SESSION_EXPIRED","STAFF_FORBIDDEN"].includes(e.name)){setSession(null);resetDesk()}}else setError("Terjadi kesalahan.")}
   finally{lock.current=false;setBusy(false)}
  }
  async function refresh(s:Session){setSession(await call({action:"summary",cityCode:s.city_code}))}
