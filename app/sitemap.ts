@@ -1,12 +1,4 @@
-import type { MetadataRoute } from "next"
-
-export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: "https://manggungbergizigratis.id",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-  ]
-}
+import type {MetadataRoute} from "next"
+import {seoEnabled} from "@/lib/mbg02-seo.mjs"
+export const dynamic="force-dynamic"
+export default function sitemap():MetadataRoute.Sitemap{return seoEnabled(process.env)?[{url:"https://manggungbergizigratis.id",changeFrequency:"weekly",priority:1}]:[]}
