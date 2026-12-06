@@ -177,6 +177,47 @@ async function operations(key:string,token:string,b:Json){
  if(r.value?.test_only!==true)throw new Failure("DATABASE_ERROR",502);
  return r.value;
 }
+function parseLive(b:any){
+ if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).length!==2||!["live","staff_reset"].includes(b.action)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))return null;
+ const d=b.data,keys=Object.keys(d);
+ if(b.action==="staff_reset"){
+  if(keys.length!==3||!["id","password","confirmed"].every(k=>Object.hasOwn(d,k))||typeof d.id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.id)||d.confirmed!==true||typeof d.password!=="string"||d.password.length<12||d.password.length>64||!/^[\x20-\x7e]+$/.test(d.password)||!/[A-Za-z]/.test(d.password)||!/[0-9]/.test(d.password))return null;
+  return b;
+ }
+ const op=d.operation;
+ if(op==="feed")return keys.length===1?b:null;
+ if(!["detail","correct","cancel","restore","soft_delete","purge","undo_checkin"].includes(op)||typeof d.code!=="string"||!/^MBG02TEST-(DMK|MDN|SBY|TSK|SKB|BGR)-[0-9]{3,}$/.test(d.code))return null;
+ if(op==="detail")return keys.length===2?b:null;
+ const allowed=["operation","code","revision","reason",...(op==="correct"?["name","whatsapp","email","instagram"]:op==="purge"?["confirm"]:[])];
+ if(keys.length!==allowed.length||keys.some(k=>!allowed.includes(k))||typeof d.revision!=="string"||!/^[a-f0-9]{32}$/.test(d.revision)||!["DUPLICATE","INPUT_ERROR","PARTICIPANT_REQUEST","STAFF_ERROR","TEST_CLEANUP","OTHER"].includes(d.reason))return null;
+ if(op==="purge"&&d.confirm!==d.code)return null;
+ if(op==="correct"&&(typeof d.name!=="string"||!/^Peserta Demo( [A-Za-z0-9_-]{1,40})?$/.test(d.name.trim())||d.whatsapp!=="6280000000000"||typeof d.email!=="string"||(d.email!==""&&!/^[a-z0-9._+-]{1,60}@example\.com$/.test(d.email))||typeof d.instagram!=="string"||(d.instagram!==""&&!/^demo[._a-z0-9]{1,25}$/.test(d.instagram))))return null;
+ return b;
+}
+
+async function liveRpc(i:{uid:string;sid:string},operation:string,data:Json){
+ const r=await request("/rest/v1/rpc/mbg_preview_live_admin","POST",adminHeaders(),{p_uid:i.uid,p_sid:i.sid,p_action:operation,p_data:data});
+ if(!r.ok){const code=["ROLE_DENIED","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","STAFF_NOT_FOUND","STALE_OR_INVALID","SYNTHETIC_ONLY","UNDO_FIRST","PURGE_DISABLED","PURGE_BLOCKED","MIRROR_ACK_REQUIRED","EMAIL_RECONCILIATION_REQUIRED","RESET_BUSY","REAL_EDITION_LOCKED"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="SESSION_EXPIRED"?401:code==="ROLE_DENIED"?403:code==="DATABASE_ERROR"?502:409)}
+ if(r.value?.test_only!==true)throw new Failure("DATABASE_ERROR",502);
+ return r.value;
+}
+async function liveAdmin(key:string,token:string,b:Json){
+ if(!parseLive(b))throw new Failure("INVALID_INPUT",400);
+ const i=await identity(key,token);
+ if(b.action==="staff_reset"){
+  const reset_id=crypto.randomUUID(),id=b.data.id;
+  await liveRpc(i,"reset_begin",{id,reset_id});
+  // Login is blocked and all existing app sessions revoked before changing Auth.
+  try{
+   const r=await request("/auth/v1/admin/users/"+id,"PUT",adminHeaders(),{password:b.data.password});
+   if(!r.ok||(r.value?.user??r.value)?.id!==id)throw Error("AUTH_UPDATE_UNCONFIRMED");
+   await liveRpc(i,"reset_finish",{id,reset_id});
+  }catch{throw new Failure("RESET_UNCERTAIN",503)}
+  return {test_only:true,saved:true};
+ }
+ const {operation,...data}=b.data;
+ return liveRpc(i,operation,data);
+}
 Deno.serve(async(req)=>{
  if(!await authorize(req))return reply({success:false,code:"UNAUTHORIZED_WORKLOAD"},401);
  if(Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")!==PROJECT_URL)return reply({success:false,code:"WRONG_PROJECT"},503);
@@ -204,6 +245,7 @@ Deno.serve(async(req)=>{
    await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);
    return reply({success:true,test_only:true,logged_out:true});
   }
+  if(b.action==="live"||b.action==="staff_reset")return reply({success:true,test_only:true,live:await liveAdmin(key,token,b)});
   if(b.action==="ops")return reply({success:true,test_only:true,ops:await operations(key,token,b)});
   if(b.action==="staff_create")return reply({success:true,...await createStaff(key,token,b)});
   if(!["save_event","staff_active"].includes(b.action)||Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))throw new Failure("INVALID_INPUT",400);
