@@ -3,14 +3,14 @@ import {useEffect,useRef,useState} from "react"
 type Row=Record<string,any>
 type EventRow={city_code:string;city_name:string;registered:number;checked_in:number;online:number;ots:number;cancelled:number;demo_status:string;event_date:string;venue_name:string|null}
 type StaffRow={user_id?:string;city_code:string;city_name:string;staff_name:string|null;staff_active:boolean|null}
-type Props={tab:string;role:string;events:EventRow[];staff:StaffRow[];lastRefresh:number;api:(demo:boolean,data?:Record<string,unknown>)=>Promise<any>;onRefresh:()=>void}
+type Props={tab:string;role:string;events:EventRow[];staff:StaffRow[];lastRefresh:number;liveRevision:number;api:(demo:boolean,data?:Record<string,unknown>)=>Promise<any>;onRefresh:()=>void}
 const money=(v:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(v||0)
 const stamp=(v:string)=>v?new Intl.DateTimeFormat("id-ID",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(v)):"—"
 const rows=(v:unknown):Row[]=>Array.isArray(v)?v:[]
 function Table({columns,data}:{columns:string[];data:(string|number)[][]}){return <div className="admin-scroll"><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{data.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} style={{whiteSpace:"normal",minWidth:70}}>{c}</td>)}</tr>)}</tbody></table>{!data.length&&<p style={{padding:"12px 0"}}>Belum ada data.</p>}</div>}
 function Field({name,label,type="text",required=true,max,min,defaultValue}:{name:string;label:string;type?:string;required?:boolean;max?:number;min?:number;defaultValue?:string|number}){return <label>{label}<input name={name} type={type} required={required} min={min} max={type==="number"?max:undefined} maxLength={type!=="number"?max:undefined} step={type==="number"?1:undefined} defaultValue={defaultValue}/></label>}
 function Choice({name,label,options}:{name:string;label:string;options:[string,string][]}){return <label>{label}<select name={name} required><option value="">Pilih</option>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
-export function OperationsPanel({tab,role,events,staff,lastRefresh,api,onRefresh}:Props){
+export function OperationsPanel({tab,role,events,staff,lastRefresh,liveRevision,api,onRefresh}:Props){
  const [data,setData]=useState<Row|null>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[ok,setOk]=useState(""),[city,setCity]=useState("DMK")
  const [saleRetry,setSaleRetry]=useState<{cityCode:string;data:Row}|null>(null)
  const active=useRef(false),lock=useRef(false)
@@ -19,6 +19,7 @@ export function OperationsPanel({tab,role,events,staff,lastRefresh,api,onRefresh
  const call=(operation:string,cityCode?:string,payload:Row={})=>api(true,{action:"ops",...(cityCode?{cityCode}:{}),data:{operation,...payload}})
  async function reload(){const d=await call("snapshot");if(active.current)setData(d.ops)}
  useEffect(()=>{active.current=true;let pending=false;const tick=()=>{if(pending||lock.current||document.visibilityState==="hidden")return;pending=true;void reload().catch(e=>{if(active.current)setErr(e.message)}).finally(()=>{pending=false})};tick();const timer=["command","health","participants"].includes(tab)?setInterval(tick,30000):undefined;return()=>{active.current=false;clearInterval(timer)}},[tab])
+ useEffect(()=>{if(liveRevision&&["command","participants"].includes(tab)&&!lock.current)void reload().catch(e=>{if(active.current)setErr(e.message)})},[liveRevision,tab])
  async function mutate(operation:string,cityCode:string|undefined,payload:Row,form?:HTMLFormElement){
   if(lock.current||!write)return;lock.current=true;setBusy(true);setErr("");setOk("")
   try{await call(operation,cityCode,payload);if(active.current){if(operation==="merch_sale")setSaleRetry(null);form?.reset();setOk("Tersimpan di database staging.");await reload();if(operation.startsWith("staff_"))onRefresh()}}
