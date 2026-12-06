@@ -41,6 +41,12 @@ export function Period02Home() {
   const [selectedEventIndex, setSelectedEventIndex] = useState(0)
   const selectedEvent = events[selectedEventIndex]
   const [complete, setComplete] = useState(false)
+  const [reservationNumber, setReservationNumber] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState("")
+  const requestId = useRef("")
+  const pendingCity = useRef("")
+  const submittingRef = useRef(false)
   const [word, setWord] = useState(0)
   const [photo, setPhoto] = useState<number | null>(null)
   const reservation = useRef<HTMLDialogElement>(null)
@@ -51,10 +57,54 @@ export function Period02Home() {
     return () => window.clearInterval(timer)
   }, [])
   function openReservation(selected = "") {
+    if (submittingRef.current) return
     setCity(selected)
     setComplete(false)
+    setReservationNumber("")
+    setSubmitError("")
+    // Keep the request id after a transport failure; explicit success resets it.
+    if (pendingCity.current !== selected || !requestId.current) {
+      requestId.current = crypto.randomUUID()
+      pendingCity.current = selected
+    }
     setMenu(false)
     reservation.current?.showModal()
+  }
+  async function submitReservation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submittingRef.current || !city) return
+    const agreed = new FormData(event.currentTarget).get("sajak") === "on"
+    if (!agreed) return
+    if (pendingCity.current !== city || !requestId.current) {
+      requestId.current = crypto.randomUUID()
+      pendingCity.current = city
+    }
+    const codes: Record<string,string> = { Demak:"DMK", Madiun:"MDN", Surabaya:"SBY", Tasikmalaya:"TSK", Sukabumi:"SKB", Bogor:"BGR" }
+    submittingRef.current = true
+    setSubmitting(true)
+    setSubmitError("")
+    try {
+      const response = await fetch("/api/mbg02-preview/registration", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({cityCode:codes[city], requestId:requestId.current, sajakAgreed:true}),
+        cache:"no-store", signal:AbortSignal.timeout(18000)
+      })
+      const result = await response.json()
+      if (!response.ok || result.success !== true || result.test_only !== true || typeof result.reservation_number !== "string") {
+        const errors: Record<string,string> = { DEMO_LIMIT:"Batas pengujian kota ini tercapai.", RESERVATION_CLOSED:"Registrasi pengujian ditutup.", INVALID_INPUT:"Pilihan kota atau persetujuan belum valid.", IDEMPOTENCY_CONFLICT:"Permintaan bertentangan. Pilih kota ulang." }
+        setSubmitError(errors[result.code] || "Layanan staging belum tersedia. Coba lagi; nomor permintaan tetap sama.")
+        return
+      }
+      setReservationNumber(result.reservation_number)
+      setComplete(true)
+      requestId.current = ""
+      pendingCity.current = ""
+    } catch {
+      setSubmitError("Koneksi terputus. Coba lagi untuk memeriksa permintaan yang sama.")
+    } finally {
+      setSubmitting(false)
+      submittingRef.current = false
+    }
   }
   function openPhoto(index: number) {
     setPhoto(index)
@@ -63,7 +113,7 @@ export function Period02Home() {
   const reserve = (selected = "", label = "Reservasi Kehadiran") => <button type="button" className="m02-btn" onClick={() => openReservation(selected)}>{label}<ArrowRight size={17} aria-hidden="true" /></button>
   return (
     <div className="m02">
-      <div className="m02-dev" role="note">DEVELOPMENT PREVIEW · MBG 0.2 · Registrasi hanya simulasi</div>
+      <div className="m02-dev" role="note">DEVELOPMENT PREVIEW · MBG 0.2 · Registrasi database uji — bukan tiket</div>
       {/* A: Refined Original */}
       <header className="m02-header">
         <div className="m02-wrap m02-nav">
@@ -273,17 +323,19 @@ export function Period02Home() {
           <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
         </div>
       </footer>
-      <dialog ref={reservation} className="m02-dialog">
-        <div className="m02-dialog-head"><p className="m02-eyebrow">SIMULASI / DEVELOPMENT</p><button type="button" className="m02-icon-btn" onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
-        {!complete ? <form onSubmit={e => { e.preventDefault(); setComplete(true) }}>
-          <h2>Reservasi Kehadiran.</h2><p>Preview antarmuka saja. Gunakan data dummy; tidak ada data yang disimpan atau dikirim.</p>
-          <label>Kota pertunjukan<select required value={city} onChange={e => setCity(e.target.value)}><option value="">Pilih kota</option>{events.map(e => <option key={e.city}>{e.city}</option>)}</select></label>
-          <label>Nama contoh<input required defaultValue="Peserta Demo" autoComplete="off"/></label>
-          <label>Email contoh<input required type="email" defaultValue="demo@example.com" autoComplete="off"/></label>
-          <label>WhatsApp contoh<input required defaultValue="080000000000" autoComplete="off"/></label>
-          <label className="m02-consent"><input required type="checkbox"/> Saya memahami mekanisme $etor $ajak.</label>
-          <button className="m02-btn" type="submit">Coba registrasi demo <ArrowRight size={16}/></button>
-        </form> : <div className="m02-success"><Check size={36}/><h2>Simulasi berhasil.</h2><p>Ini bukan bukti reservasi yang valid.</p><strong>DEMO — {city}</strong><p><Mail size={18}/> Email konfirmasi (tidak dikirim)</p><p><Smartphone size={18}/> Atau simpan screenshot contoh</p><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
+      <dialog ref={reservation} className="m02-dialog" onCancel={e => { if (submittingRef.current) e.preventDefault() }}>
+        <div className="m02-dialog-head"><p className="m02-eyebrow">TEST DATABASE / DEVELOPMENT</p><button type="button" className="m02-icon-btn" disabled={submitting} onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
+        {!complete ? <form onSubmit={submitReservation}>
+          <h2>Reservasi Kehadiran.</h2><p>Hanya data dummy yang disimpan ke Supabase staging. Jangan gunakan data pribadi. Tidak ada email atau tiket sungguhan.</p>
+          <label>Kota pertunjukan<select required disabled={submitting} value={city} onChange={e => setCity(e.target.value)}><option value="">Pilih kota</option>{events.map(e => <option key={e.city}>{e.city}</option>)}</select></label>
+          <label>Nama contoh<input readOnly value="Peserta Demo" autoComplete="off"/></label>
+          <label>Instagram contoh (opsional)<input readOnly value="" placeholder="Tidak digunakan" autoComplete="off"/></label>
+          <label>Email contoh (opsional)<input readOnly value="" placeholder="Email tidak dikirim" autoComplete="off"/></label>
+          <label>WhatsApp contoh<input readOnly value="6280000000000" autoComplete="off"/></label>
+          <label className="m02-consent"><input required name="sajak" type="checkbox" disabled={submitting}/> Saya memahami mekanisme $etor $ajak.</label>
+          {submitError && <p role="alert" style={{color:"#B42318"}}>{submitError}</p>}
+          <button className="m02-btn" disabled={submitting} type="submit">{submitting ? "Menyimpan…" : "Coba registrasi demo"} <ArrowRight size={16}/></button>
+        </form> : <div className="m02-success"><Check size={36}/><h2>Registrasi uji berhasil.</h2><p>Data dummy tersimpan di Supabase staging. Ini bukan bukti reservasi yang valid.</p><strong>{reservationNumber}</strong><p><Mail size={18}/> Email tidak dikirim</p><p><Smartphone size={18}/> Screenshot hanya untuk pengujian</p><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
       </dialog>
       <dialog ref={gallery} className="m02-lightbox"><button type="button" className="m02-icon-btn" onClick={() => gallery.current?.close()} aria-label="Tutup foto"><X/></button>{photo !== null && <Art file={archive[photo].src} alt={archive[photo].alt} width={archive[photo].w} height={archive[photo].h} sizes="90vw"/>}</dialog>
     </div>
