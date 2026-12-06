@@ -56,8 +56,9 @@ export function Period02Home() {
     const timer = window.setInterval(() => setWord(v => (v + 1) % words.length), 1800)
     return () => window.clearInterval(timer)
   }, [])
-  function openReservation(selected = "") {
-    if (submittingRef.current) return
+  function openReservation(selected: string) {
+    if (submittingRef.current || !events.some(e => e.city === selected)) return
+    reservation.current?.querySelector('form')?.reset()
     setCity(selected)
     setComplete(false)
     setReservationNumber("")
@@ -73,8 +74,8 @@ export function Period02Home() {
   async function submitReservation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submittingRef.current || !city) return
-    const agreed = new FormData(event.currentTarget).get("sajak") === "on"
-    if (!agreed) return
+    const formData = new FormData(event.currentTarget)
+    if (formData.get("sajak") !== "on" || formData.get("identity") !== "on") return
     if (pendingCity.current !== city || !requestId.current) {
       requestId.current = crypto.randomUUID()
       pendingCity.current = city
@@ -110,7 +111,7 @@ export function Period02Home() {
     setPhoto(index)
     gallery.current?.showModal()
   }
-  const reserve = (selected = "", label = "Reservasi Kehadiran") => <button type="button" className="m02-btn" onClick={() => openReservation(selected)}>{label}<ArrowRight size={17} aria-hidden="true" /></button>
+  const reserve = (selected = "", label = "Reservasi Kehadiran") => selected ? <button type="button" className="m02-btn" onClick={() => openReservation(selected)}>{label}<ArrowRight size={17} aria-hidden="true" /></button> : <a className="m02-btn" href="#lokasi-acara" onClick={() => setMenu(false)}>{label}<ArrowRight size={17} aria-hidden="true" /></a>
   return (
     <div className="m02">
       <div className="m02-dev" role="note">DEVELOPMENT PREVIEW · MBG 0.2 · Registrasi database uji — bukan tiket</div>
@@ -169,7 +170,7 @@ export function Period02Home() {
             <div className="m02-explorer-label"><h3>Pilih kota pertunjukan</h3><span>{selectedEventIndex + 1} / {events.length}</span></div>
             <div className="m02-explorer-choices" role="group" aria-label="Pilih kota pertunjukan MBG 0.2">
               {events.map((e, i) => (
-                <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onClick={() => setSelectedEventIndex(i)}>
+                <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onPointerEnter={e => { if (e.pointerType === "mouse" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setSelectedEventIndex(i) }} onFocus={() => setSelectedEventIndex(i)} onClick={() => setSelectedEventIndex(i)}>
                   <span>{e.date} Des · {eventDays[i]}</span>
                   <strong>{e.city}</strong>
                   {selectedEventIndex === i && <Check className="m02-explorer-check" size={16} aria-hidden="true"/>}
@@ -216,7 +217,7 @@ export function Period02Home() {
             #lokasi-acara .m02-explorer-label h3{font-size:15px;font-weight:600;color:var(--mbg-foreground)}
             #lokasi-acara .m02-explorer-label>span{font-size:12px;color:var(--mbg-secondary);font-variant-numeric:tabular-nums}
             #lokasi-acara .m02-explorer-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:20px}
-            #lokasi-acara .m02-explorer-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:76px;padding:12px;border:1px solid var(--mbg-secondary);border-radius:8px;background:var(--mbg-background);color:var(--mbg-secondary);text-align:left;transition:background .18s,color .18s}
+            #lokasi-acara .m02-explorer-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:76px;padding:12px;border:1px solid var(--mbg-secondary);border-radius:8px;background:var(--mbg-background);color:var(--mbg-secondary);text-align:left;cursor:pointer;transition:background .18s,color .18s}
             #lokasi-acara .m02-explorer-choice>span{font-size:11px;font-weight:500;color:var(--mbg-foreground);line-height:1.4}
             #lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,1.25vw,15px);font-weight:700;line-height:1.3;overflow-wrap:anywhere}
             #lokasi-acara .m02-explorer-choice[aria-pressed="true"]{background:var(--mbg-secondary);color:var(--mbg-surface)}
@@ -322,20 +323,45 @@ export function Period02Home() {
           <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
         </div>
       </footer>
-      <dialog ref={reservation} className="m02-dialog" onCancel={e => { if (submittingRef.current) e.preventDefault() }}>
+      <dialog ref={reservation} className="m02-dialog m02-reservation-dialog" aria-labelledby="m02-reservation-title" onCancel={e => { if (submittingRef.current) e.preventDefault() }}>
         <div className="m02-dialog-head"><p className="m02-eyebrow">TEST DATABASE / DEVELOPMENT</p><button type="button" className="m02-icon-btn" disabled={submitting} onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
         {!complete ? <form onSubmit={submitReservation}>
-          <h2>Reservasi Kehadiran.</h2><p>Hanya data dummy yang disimpan ke Supabase staging. Jangan gunakan data pribadi. Tidak ada email atau tiket sungguhan.</p>
-          <label>Kota pertunjukan<select required disabled={submitting} value={city} onChange={e => setCity(e.target.value)}><option value="">Pilih kota</option>{events.map(e => <option key={e.city}>{e.city}</option>)}</select></label>
-          <label>Nama contoh<input readOnly value="Peserta Demo" autoComplete="off"/></label>
-          <label>Instagram contoh (opsional)<input readOnly value="" placeholder="Tidak digunakan" autoComplete="off"/></label>
-          <label>Email contoh (opsional)<input readOnly value="" placeholder="Email tidak dikirim" autoComplete="off"/></label>
-          <label>WhatsApp contoh<input readOnly value="6280000000000" autoComplete="off"/></label>
-          <label className="m02-consent"><input required name="sajak" type="checkbox" disabled={submitting}/> Saya memahami mekanisme $etor $ajak.</label>
+          <div className="m02-reservation-intro"><h2 id="m02-reservation-title">Reservasi Kehadiran</h2><p>1 Reservasi = 1 Orang. Isi datamu untuk ikut perjalanan Manggung Bergizi Gratis.</p></div>
+          <p className="m02-demo-notice">Mode demo: data contoh terkunci, hanya data dummy yang disimpan. Tidak ada email atau tiket sungguhan.</p>
+          <label>Nama Lengkap<input readOnly value="Peserta Demo" placeholder="Nama sesuai identitas" autoComplete="off"/></label>
+          <label>Instagram<span className="m02-instagram-input"><span aria-hidden="true">@</span><input readOnly value="" placeholder="username" autoComplete="off"/></span></label>
+          <label>Nomor WhatsApp<input readOnly value="6280000000000" placeholder="08xx xxxx xxxx atau +628xx xxxx xxxx" autoComplete="off"/></label>
+          <label>Email (Opsional)<input readOnly value="" placeholder="nama@email.com" autoComplete="off"/></label>
+          <label><span>Kota Acara <small>(dikunci sesuai pilihan venue)</small></span><input className="m02-city-locked" readOnly value={city} autoComplete="off"/></label>
+          <label className="m02-consent m02-consent-card"><input required name="sajak" type="checkbox" disabled={submitting}/><span>Saya memahami bahwa untuk masuk acara, saya perlu membawa satu sajak.</span><span className="m02-sajak-stamp" aria-label="1 Sajak, Setor Sajak"><small>1 SAJAK</small><strong>$etor<br/>$ajak</strong></span></label>
+          <label className="m02-consent m02-consent-card"><input required name="identity" type="checkbox" disabled={submitting}/><span>Saya bersedia menunjukkan identitas saat registrasi acara.</span></label>
+          <p className="m02-reservation-foot">1 Reservasi = 1 Orang</p>
           {submitError && <p role="alert" style={{color:"#B42318"}}>{submitError}</p>}
           <button className="m02-btn" disabled={submitting} type="submit">{submitting ? "Menyimpan…" : "Coba registrasi demo"} <ArrowRight size={16}/></button>
-        </form> : <div className="m02-success"><Check size={36}/><h2>Registrasi uji berhasil.</h2><p>Data dummy tersimpan di Supabase staging. Ini bukan bukti reservasi yang valid.</p><strong>{reservationNumber}</strong><p><Mail size={18}/> Email tidak dikirim</p><p><Smartphone size={18}/> Screenshot hanya untuk pengujian</p><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
+        </form> : <div className="m02-success"><Check size={36}/><h2 id="m02-reservation-title">Registrasi uji berhasil.</h2><p>Data dummy tersimpan di Supabase staging. Ini bukan bukti reservasi yang valid.</p><strong>{reservationNumber}</strong><p><Mail size={18}/> Email tidak dikirim</p><p><Smartphone size={18}/> Screenshot hanya untuk pengujian</p><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
       </dialog>
+      <style>{`
+        .m02-reservation-dialog{width:440px;padding:20px;border-color:#252B8050;border-radius:15px;background:var(--mbg-surface);box-shadow:0 16px 55px #252B8033}
+        .m02-reservation-dialog form{gap:15px}
+        .m02-reservation-dialog .m02-dialog-head{gap:8px}
+        .m02-reservation-dialog .m02-reservation-intro h2{font-size:clamp(23px,5vw,29px);font-weight:800;line-height:1.2;letter-spacing:-.045em;color:var(--mbg-secondary)}
+        .m02-reservation-intro p{margin-top:7px;color:var(--mbg-foreground);opacity:.78}
+        .m02-reservation-dialog .m02-demo-notice{padding:8px 10px;background:var(--mbg-background);border-left:3px solid var(--mbg-primary);font-size:11px;line-height:1.5}
+        .m02-reservation-dialog label{font-size:13px;color:var(--mbg-foreground);gap:6px}
+        .m02-reservation-dialog label small{font-size:10px;font-weight:400;opacity:.75}
+        .m02-reservation-dialog label>input:not([type=checkbox]),.m02-instagram-input{border:1px solid #252B8030;background:#fff;border-radius:8px;min-height:40px}
+        .m02-reservation-dialog .m02-instagram-input{display:flex;align-items:center;gap:2px;padding-left:10px;color:var(--mbg-secondary)}
+        .m02-reservation-dialog .m02-instagram-input input{border:0;background:transparent;min-width:0}
+        .m02-reservation-dialog label>input.m02-city-locked{background:var(--mbg-background);border-color:#252B8050;font-weight:700;color:var(--mbg-secondary);cursor:default}
+        .m02-reservation-dialog .m02-consent-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #252B8030;border-radius:12px;background:#fff;box-shadow:0 2px 5px #252B8010;font-weight:400;line-height:1.45}
+        .m02-reservation-dialog .m02-consent-card input{flex:0 0 18px;width:18px;height:18px;padding:0;accent-color:var(--mbg-secondary)}
+        .m02-consent-card>span:not(.m02-sajak-stamp){flex:1;min-width:0}
+        .m02-sajak-stamp{flex:0 0 66px;width:66px;height:66px;border:2px dashed var(--mbg-secondary);outline:1px solid var(--mbg-primary);outline-offset:2px;border-radius:50%;background:var(--mbg-background);color:var(--mbg-secondary);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-9deg);text-align:center;line-height:1.05}
+        .m02-reservation-dialog .m02-sajak-stamp small{font-size:8px;font-weight:700;letter-spacing:.09em;opacity:1;margin-bottom:3px}
+        .m02-sajak-stamp strong{font-size:14px;font-style:italic;font-weight:800}
+        .m02-reservation-dialog .m02-reservation-foot{text-align:center;opacity:.75}
+        @media(max-width:360px){.m02-reservation-dialog{padding:14px;max-width:calc(100vw - 20px)}.m02-reservation-dialog .m02-consent-card{padding:9px;gap:8px}.m02-sajak-stamp{flex-basis:56px;width:56px;height:56px}.m02-sajak-stamp strong{font-size:12px}}
+      `}</style>
       <dialog ref={gallery} className="m02-lightbox"><button type="button" className="m02-icon-btn" onClick={() => gallery.current?.close()} aria-label="Tutup foto"><X/></button>{photo !== null && <Art file={archive[photo].src} alt={archive[photo].alt} width={archive[photo].w} height={archive[photo].h} sizes="90vw"/>}</dialog>
     </div>
   )
