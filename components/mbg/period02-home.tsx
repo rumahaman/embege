@@ -83,8 +83,8 @@ export function Period02Home() {
         <section className="m02-hero">
           <div className="m02-wrap m02-hero-grid">
             <div className="m02-hero-copy">
-              <div className="m02-sponsor" style={{ fontSize: "clamp(24px, 3vw, 36px)", fontWeight: 700, lineHeight: 1.2, color: "var(--mbg-secondary)", letterSpacing: "-0.035em" }}>Badan Gigs Nasional</div>
               <span className="m02-period">PERIODE 02 <span>•</span> 2026</span>
+              <div className="m02-sponsor" style={{ fontSize: "clamp(18px, 2.25vw, 27px)", fontWeight: 700, lineHeight: 1.2, color: "var(--mbg-foreground)", letterSpacing: "-0.035em" }}>Badan Gigs Nasional</div>
               <h1>Manggung<br/>Bergizi Gratis<span>.</span></h1>
               <p className="m02-subtitle">Intimate Show-nya Aldy Amis</p>
               <p className="m02-date"><CalendarDays size={18}/> 14–19 Desember 2026 · 6 Kota</p>
