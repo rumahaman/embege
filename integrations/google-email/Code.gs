@@ -32,6 +32,7 @@ function diagnoseMbgEmailWorker(){
  if(PropertiesService.getScriptProperties().getProperty(EMAIL_OWNER)!==owner)throw Error("OWNER_MISMATCH");
  const status=mbgEmailCall("status");
  console.log("PASS - Authenticated staging; email enabled: "+status.enabled);
+ console.log("Due: "+status.due+" / Review: "+status.attention);
  console.log("Remaining recipient quota: "+MailApp.getRemainingDailyQuota());
 }
 function syncMbgEmailWorker(){
@@ -43,7 +44,7 @@ function syncMbgEmailWorker(){
   // Only the executing account's own address is used. Never read a recipient from a job.
   if(MailApp.getRemainingDailyQuota()<1){console.log("QUOTA_EXHAUSTED");return}
   claim=mbgEmailCall("claim");if(claim.empty){console.log("NO_PENDING_EMAIL");return}
-  if(claim.mode!=="SELF_TEST"||!String(claim.subject).startsWith("[STAGING] Reservasi MBG 0.2 — ")||!String(claim.text).includes("BUKAN TIKET ACARA")||!String(claim.html).includes("BUKAN TIKET ACARA"))throw Error("UNSAFE_EMAIL");
+  if(/[\r\n]/.test(claim.subject)||claim.mode!=="SELF_TEST"||!String(claim.subject).startsWith("[STAGING] Reservasi MBG 0.2 — ")||!String(claim.text).includes("BUKAN TIKET ACARA")||!String(claim.html).includes("BUKAN TIKET ACARA"))throw Error("UNSAFE_EMAIL");
   const ids={jobId:claim.job_id,attemptId:claim.attempt_id};
   beginRequested=true;
   const gate=mbgEmailCall("begin",ids);
@@ -69,7 +70,8 @@ function syncMbgEmailWorker(){
 }
 // Install ONLY after a successful manual self-test and inbox verification.
 function installMbgEmailTrigger(){
- const s=mbgEmailCall("status");if(!s.enabled||!s.jobs.some(j=>j.mode==="SELF_TEST"&&j.state==="SUBMITTED"))throw Error("MANUAL_SELF_TEST_REQUIRED");
+ if(PropertiesService.getScriptProperties().getProperty(EMAIL_OWNER)!==emailOwner())throw Error("OWNER_MISMATCH");
+ const s=mbgEmailCall("status");if(!s.enabled||!s.jobs.some(j=>j.mode==="SELF_TEST"&&j.state==="SUBMITTED"&&j.transport==="MAILAPP"))throw Error("MANUAL_SELF_TEST_REQUIRED");
  stopMbgEmailTrigger();
  ScriptApp.newTrigger("syncMbgEmailWorker").timeBased().everyMinutes(5).create();
 }
