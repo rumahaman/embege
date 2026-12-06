@@ -93,6 +93,42 @@ async function action(key:string,token:string,kind:string,b:Json={}){
  const i=await identity(key,token);
  return adminRpc(i.uid,i.sid,kind,i.exp,b);
 }
+/** @param {any} b */
+function parseStaffCreate(b:any){
+ if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).length!==3||Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||b.action!=="staff_create"||!["DMK","MDN","SBY","TSK","SKB","BGR"].includes(b.cityCode))return null;
+ const d=b.data;
+ if(!d||typeof d!=="object"||Array.isArray(d)||Object.keys(d).length!==3||Object.keys(d).some(k=>!["name","email","password"].includes(k))||typeof d.name!=="string"||typeof d.email!=="string"||typeof d.password!=="string")return null;
+ const name=d.name.trim(),email=d.email.trim().toLowerCase(),password=d.password;
+ if(name.length<2||name.length>100||/[\u0000-\u001f\u007f]/.test(name)||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>64||!/^[\x20-\x7e]+$/.test(password)||!/[A-Za-z]/.test(password)||!/[0-9]/.test(password))return null;
+ return {action:"staff_create",cityCode:b.cityCode,data:{name,email,password}};
+}
+
+async function createStaff(key:string,token:string,b:any){
+ const input=parseStaffCreate(b);
+ if(!input)throw new Failure("INVALID_INPUT",400);
+ const i=await identity(key,token);
+ await adminRpc(i.uid,i.sid,"snapshot",i.exp);
+ const {name,email,password}=input.data;
+ let created;
+ try{
+  created=await request("/auth/v1/admin/users","POST",adminHeaders(),{email,password,email_confirm:true,app_metadata:{mbg_preview_staff_created:true}});
+ }catch{throw new Failure("STAFF_CREATE_UNCERTAIN",503)}
+ if(!created.ok){
+  if(created.status===429)throw new Failure("RATE_LIMIT",429);
+  if(["email_exists","user_already_exists"].includes(created.value?.code)||["email_exists","user_already_exists"].includes(created.value?.error_code))throw new Failure("STAFF_EMAIL_EXISTS",409);
+  if(created.status>=500)throw new Failure("STAFF_CREATE_UNCERTAIN",503);
+  throw new Failure("STAFF_CREATE_REJECTED",400);
+ }
+ const user=created.value?.user??created.value;
+ if(!uuidAny.test(user?.id??"")||user?.email?.toLowerCase()!==email)throw new Failure("STAFF_CREATE_UNCERTAIN",503);
+ // Never attach an existing identity or delete on an uncertain response. Unassigned Auth users cannot access the portal.
+ try{
+  const binding=await request("/rest/v1/rpc/mbg_preview_admin_create_staff","POST",adminHeaders(),{p_admin:i.uid,p_session:i.sid,p_staff:user.id,p_name:name,p_email:email,p_city:input.cityCode});
+  if(!binding.ok||binding.value?.created!==true||binding.value?.user_id!==user.id)throw new Error("BIND_FAILED");
+ }catch{throw new Failure("STAFF_CREATE_UNCERTAIN",503)}
+ try{return await adminRpc(i.uid,i.sid,"snapshot",i.exp)}
+ catch{throw new Failure("STAFF_CREATE_UNCERTAIN",503)}
+}
 Deno.serve(async(req)=>{
  if(!await authorize(req))return reply({success:false,code:"UNAUTHORIZED_WORKLOAD"},401);
  if(Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")!==PROJECT_URL)return reply({success:false,code:"WRONG_PROJECT"},503);
@@ -120,6 +156,7 @@ Deno.serve(async(req)=>{
    await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);
    return reply({success:true,test_only:true,logged_out:true});
   }
+  if(b.action==="staff_create")return reply({success:true,...await createStaff(key,token,b)});
   if(!["save_event","staff_active"].includes(b.action)||Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))throw new Failure("INVALID_INPUT",400);
   return reply({success:true,...await action(key,token,b.action,b)});
  }catch(e){return reply({success:false,code:e instanceof Failure?e.code:"BACKEND_UNAVAILABLE"},e instanceof Failure?e.status:503)}

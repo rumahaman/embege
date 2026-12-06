@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import {parseStaffCreate} from "@/lib/mbg02-staff-create.mjs"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 export const maxDuration=60
@@ -22,7 +23,7 @@ async function forward(req:NextRequest,b?:Record<string,unknown>){
   })
   const data=await response.json()
   if(!response.ok||data?.success!==true||data?.test_only!==true){
-   const code=["LOGIN_DENIED","RATE_LIMIT","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","WRONG_PROJECT","CONFIG"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
+   const code=["LOGIN_DENIED","RATE_LIMIT","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","STAFF_EMAIL_EXISTS","STAFF_CREATE_REJECTED","STAFF_CREATE_UNCERTAIN","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","WRONG_PROJECT","CONFIG"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
    const r=reply({success:false,code},response.ok?502:response.status)
    return code==="SESSION_EXPIRED"||code==="ADMIN_FORBIDDEN"||code==="LOGIN_DENIED"?clear(r):r
   }
@@ -50,6 +51,9 @@ export async function POST(req:NextRequest){
    if(Object.keys(b).some(k=>!["action","email","password"].includes(k))||typeof b.email!=="string"||b.email.length>254||typeof b.password!=="string"||b.password.length<1||b.password.length>256)return reply({success:false,code:"INVALID_INPUT"},400)
   }else if(b.action==="logout"){
    if(Object.keys(b).length!==1)return reply({success:false,code:"INVALID_INPUT"},400)
+  }else if(b.action==="staff_create"){
+   const input=parseStaffCreate(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400)
+   return forward(req,input)
   }else if(["save_event","staff_active"].includes(b.action)){
    if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))return reply({success:false,code:"INVALID_INPUT"},400)
   }else return reply({success:false,code:"INVALID_INPUT"},400)
