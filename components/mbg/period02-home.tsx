@@ -71,7 +71,7 @@ export function Period02Home() {
             <g fontFamily="var(--font-poppins), sans-serif" fontWeight="900" fontSize="32" textAnchor="middle">
               <text x="25" y="36" fill="#FFF9ED">M</text><text x="75" y="36" fill="#252B80">B</text><text x="125" y="36" fill="#FFF9ED">G</text>
             </g>
-          </svg><span>Badan Gigs<br/>Nasional</span></a>
+          </svg></a>
           <nav aria-label="Navigasi utama">{links.map(([href,label]) => <a key={href} href={href}>{label}</a>)}</nav>
           <div className="m02-desktop-reserve">{reserve()}</div>
           <button className="m02-menu" aria-expanded={menu} aria-controls="m02-mobile-nav" aria-label={menu ? "Tutup menu" : "Buka menu"} onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
@@ -83,7 +83,7 @@ export function Period02Home() {
         <section className="m02-hero">
           <div className="m02-wrap m02-hero-grid">
             <div className="m02-hero-copy">
-              <div className="m02-sponsor"><Image src={ASSET + "sponsor-typography.png"} alt="disponsori oleh Tuhan Yang Maha Esa" width={734} height={56} sizes="(max-width: 767px) 90vw, 550px" unoptimized priority /></div>
+              <div className="m02-sponsor" style={{ fontSize: "clamp(24px, 3vw, 36px)", fontWeight: 700, lineHeight: 1.2, color: "var(--mbg-secondary)", letterSpacing: "-0.035em" }}>Badan Gigs Nasional</div>
               <span className="m02-period">PERIODE 02 <span>•</span> 2026</span>
               <h1>Manggung<br/>Bergizi Gratis<span>.</span></h1>
               <p className="m02-subtitle">Intimate Show-nya Aldy Amis</p>
