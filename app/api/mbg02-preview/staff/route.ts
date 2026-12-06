@@ -31,21 +31,23 @@ async function forward(req:NextRequest,data?:Record<string,unknown>,diagnostic=f
     })
     const b=await res.json()
     if(!res.ok||b?.success!==true||b?.test_only!==true){
-      const code=["STAFF_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","AUTH_UNAVAILABLE","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","DIAGNOSTIC_FAILED","WRONG_PROJECT","CONFIG"].includes(b?.code)?b.code:"UPSTREAM_ERROR"
+      const code=["STAFF_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","AUTH_UNAVAILABLE","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","DIAGNOSTIC_FAILED","WRONG_PROJECT","CONFIG","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","DEMO_LIMIT","IDEMPOTENCY_CONFLICT"].includes(b?.code)?b.code:"UPSTREAM_ERROR"
       const r=result({success:false,code},res.ok?502:res.status)
       return code==="SESSION_EXPIRED"?clear(r):r
     }
     if(action==="demo_login"){
       if(typeof b.access_token!=="string"||b.access_token.length>3800||b.city_code!==data?.cityCode)return result({success:false,code:"AUTH_UNAVAILABLE"},503)
-      const r=result({success:true,test_only:true,staff_name:b.staff_name,city:b.city,city_code:b.city_code,registered:b.registered,checked_in:b.checked_in})
+      const r=result({success:true,test_only:true,staff_name:b.staff_name,city:b.city,city_code:b.city_code,registered:b.registered,checked_in:b.checked_in,online:b.online,ots:b.ots,pending:b.pending,cancelled:b.cancelled,registration_status:b.registration_status,expires_at:b.expires_at})
       r.cookies.set(cookieName,b.access_token,{httpOnly:true,secure:true,sameSite:"strict",path:cookiePath,maxAge:900})
       return r
     }
     if(action==="logout")return clear(result({success:true,test_only:true,logged_out:true}))
     if(diagnostic)return result({success:true,test_only:true,auth_login:b.auth_login===true,city_scope:b.city_scope===true,cross_city_denied:b.cross_city_denied===true,session_revoked:b.session_revoked===true,accounts:b.accounts})
-    if(action==="search")return result({success:true,test_only:true,participants:b.participants})
+    if(action==="search")return result({success:true,test_only:true,participants:b.participants,match_count:b.match_count,truncated:b.truncated})
+    if(action==="ots")return result({success:true,test_only:true,reservation_number:b.reservation_number,replayed:b.replayed===true})
+    if(action==="roster")return result({success:true,test_only:true,staff_name:b.staff_name,city:b.city,city_code:b.city_code,active:b.active,access:b.access})
     if(action==="confirm")return result({success:true,test_only:true,already_checked_in:b.already_checked_in===true,checked_in_at:b.checked_in_at})
-    return result({success:true,test_only:true,staff_name:b.staff_name,city:b.city,city_code:b.city_code,registered:b.registered,checked_in:b.checked_in})
+    return result({success:true,test_only:true,staff_name:b.staff_name,city:b.city,city_code:b.city_code,registered:b.registered,checked_in:b.checked_in,online:b.online,ots:b.ots,pending:b.pending,cancelled:b.cancelled,registration_status:b.registration_status,expires_at:b.expires_at})
   }catch{return result({success:false,code:"BACKEND_UNAVAILABLE"},503)}
 }
 export async function GET(req:NextRequest){
@@ -60,10 +62,12 @@ export async function POST(req:NextRequest){
     const raw=await req.text()
     if(raw.length>2048)return result({success:false,code:"INVALID_INPUT"},400)
     const b=JSON.parse(raw)
-    if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","cityCode","query","registrationId"].includes(k))||!["demo_login","logout","summary","search","confirm"].includes(b.action))return result({success:false,code:"INVALID_INPUT"},400)
+    if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","cityCode","query","registrationId","proof","sajak","stamp","requestId","agreed","field"].includes(k))||!["demo_login","logout","summary","search","confirm","ots","roster"].includes(b.action))return result({success:false,code:"INVALID_INPUT"},400)
     if(b.action!=="logout"&&!cities.has(b.cityCode))return result({success:false,code:"INVALID_INPUT"},400)
     if(b.action==="search"&&(typeof b.query!=="string"||b.query.trim().length<2||b.query.length>100))return result({success:false,code:"INVALID_INPUT"},400)
-    if(b.action==="confirm"&&(typeof b.registrationId!=="string"||!(/^[0-9a-f-]{36}$/i.test(b.registrationId))))return result({success:false,code:"INVALID_INPUT"},400)
+    if(b.action==="confirm"&&(typeof b.registrationId!=="string"||!(/^[0-9a-f-]{36}$/i.test(b.registrationId))||!["EMAIL","SCREENSHOT","LOOKUP"].includes(b.proof)||b.sajak!==true||b.stamp!==true))return result({success:false,code:"DESK_STEPS_REQUIRED"},400)
+    if(b.action==="search"&&!["ALL","CODE","NAME","EMAIL","PHONE"].includes(b.field??"ALL"))return result({success:false,code:"INVALID_INPUT"},400)
+    if(b.action==="ots"&&(typeof b.requestId!=="string"||!(/^[0-9a-f-]{36}$/i.test(b.requestId))||b.agreed!==true))return result({success:false,code:"INVALID_INPUT"},400)
     return forward(req,b)
   }catch{return result({success:false,code:"INVALID_INPUT"},400)}
 }

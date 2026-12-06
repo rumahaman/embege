@@ -60,8 +60,8 @@ async function rpc(name:string,args:Json){
  const r=await request("/rest/v1/rpc/"+name,"POST",adminHeaders(),args);
  if(!r.ok){
  const code=r.value?.message;
- if(["STAFF_FORBIDDEN","SESSION_EXPIRED","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","INVALID_INPUT"].includes(code))
-  throw new Failure(code,code==="SESSION_EXPIRED"?401:code==="STAFF_FORBIDDEN"?403:400);
+ if(["STAFF_FORBIDDEN","SESSION_EXPIRED","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","INVALID_INPUT","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","DEMO_LIMIT","IDEMPOTENCY_CONFLICT"].includes(code))
+  throw new Failure(code,code==="SESSION_EXPIRED"?401:code==="STAFF_FORBIDDEN"?403:code==="DEMO_LIMIT"?429:400);
  throw new Failure("DATABASE_ERROR",502);
  }
  if(r.value?.test_only!==true)throw new Failure("DATABASE_ERROR",502);
@@ -103,10 +103,10 @@ async function identity(key:string,token:string){
 }
 async function action(key:string,token:string,kind:string,b:Json={}){
  const i=await identity(key,token);
- return rpc("mbg_preview_staff_action",{
+ return rpc("mbg_preview_desk",{
  p_user_id:i.uid,p_session_id:i.sid,p_action:kind,
  p_city_code:b.cityCode??null,p_expires_at:new Date(i.exp*1000).toISOString(),
- p_query:b.query??null,p_registration_id:b.registrationId??null
+ p_query:b.query??null,p_registration_id:b.registrationId??null,p_proof:b.proof??null,p_sajak:b.sajak===true,p_stamp:b.stamp===true,p_request_id:b.requestId??null,p_agreed:b.agreed===true,p_field:b.field??"ALL"
  });
 }
 async function login(key:string,city:string){
@@ -154,16 +154,18 @@ Deno.serve(async(req)=>{
  if(req.method!=="POST")return reply({success:false,code:"METHOD"},405);
  const raw=await req.text();if(raw.length>2048)throw new Failure("INVALID_INPUT",400);
  let b:any;try{b=JSON.parse(raw)}catch{throw new Failure("INVALID_INPUT",400)}
- if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","cityCode","query","registrationId"].includes(k)))throw new Failure("INVALID_INPUT",400);
+ if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","cityCode","query","registrationId","proof","sajak","stamp","requestId","agreed","field"].includes(k)))throw new Failure("INVALID_INPUT",400);
  if(b.action==="demo_login"){
   const a=await login(key,b.cityCode);
   return reply({success:true,...a.session,access_token:a.token});
  }
  const token=req.headers.get("x-mbg-staff-token")??"";
  if(b.action==="logout"){await logout(key,token);return reply({success:true,test_only:true,logged_out:true})}
- if(!["summary","search","confirm"].includes(b.action)||typeof b.cityCode!=="string"||!cities.has(b.cityCode))throw new Failure("INVALID_INPUT",400);
+ if(!["summary","search","confirm","ots","roster"].includes(b.action)||typeof b.cityCode!=="string"||!cities.has(b.cityCode))throw new Failure("INVALID_INPUT",400);
  if(b.action==="search"&&(typeof b.query!=="string"||b.query.trim().length<2||b.query.length>100))throw new Failure("INVALID_INPUT",400);
- if(b.action==="confirm"&&(typeof b.registrationId!=="string"||!uuidAny.test(b.registrationId)))throw new Failure("INVALID_INPUT",400);
+ if(b.action==="confirm"&&(typeof b.registrationId!=="string"||!uuidAny.test(b.registrationId)||!["EMAIL","SCREENSHOT","LOOKUP"].includes(b.proof)||b.sajak!==true||b.stamp!==true))throw new Failure("DESK_STEPS_REQUIRED",400);
+ if(b.action==="ots"&&(typeof b.requestId!=="string"||!uuid.test(b.requestId)||b.agreed!==true))throw new Failure("INVALID_INPUT",400);
+ if(b.action==="search"&&!["ALL","CODE","NAME","EMAIL","PHONE"].includes(b.field??"ALL"))throw new Failure("INVALID_INPUT",400);
  return reply({success:true,...await action(key,token,b.action,b)});
  }catch(e){return reply({success:false,code:e instanceof Failure?e.code:"BACKEND_UNAVAILABLE"},e instanceof Failure?e.status:503)}
 });
