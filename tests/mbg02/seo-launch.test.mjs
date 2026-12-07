@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SITE_ORIGIN,SITE_HOST,canonicalUrl,indexableHost,seoEnabled,cities,cityBySlug,cityTitle,cityDescription,cityPath,sitemapUrls,siteSchema,breadcrumbSchema,safeJsonLd,cityMapSearch,musicEventSchema } from "../../lib/mbg02-seo.mjs";
+import { SITE_ORIGIN,SITE_HOST,canonicalUrl,indexableHost,seoEnabled,cities,cityBySlug,cityTitle,cityDescription,cityPath,sitemapUrls,siteSchema,breadcrumbSchema,safeJsonLd,cityMapSearch,musicEventSchema,approvedEventDetails } from "../../lib/mbg02-seo.mjs";
 import { releaseTarget,validChallenge } from "../../lib/mbg02-release-contract.mjs";
 const live={VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",MBG_PRODUCTION_SEO_ENABLED:"true"};
 const source=(path)=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
@@ -14,8 +14,8 @@ test("SEO requires canonical host, explicit gate, production and main",()=>{
 test("canonical sitemap includes only confirmed cities and no duplicate or parameter URLs",()=>{
  assert.equal(cities.length,6);
  assert.deepEqual(cities.filter(c=>!c.confirmed).map(c=>c.slug),["demak","madiun"]);
- assert.deepEqual(sitemapUrls(),[SITE_ORIGIN+"/",...["surabaya","tasikmalaya","sukabumi","bogor"].map(s=>SITE_ORIGIN+cityPath(s))]);
- assert.equal(new Set(sitemapUrls()).size,5);
+ assert.deepEqual(sitemapUrls(),[SITE_ORIGIN+"/",...["surabaya","tasikmalaya","sukabumi","bogor"].map(s=>SITE_ORIGIN+cityPath(s)),SITE_ORIGIN+"/arsip/periode-01"]);
+ assert.equal(new Set(sitemapUrls()).size,6);
  for(const p of ["//evil.example","/x?utm=a","/x#fragment","https://evil.example"])assert.throws(()=>canonicalUrl(p));
 });
 test("per-city title and description are distinct, tentative copy is explicit",()=>{
@@ -59,4 +59,12 @@ test("MusicEvent is not emitted for unapproved, tentative or inconsistent detail
  assert.equal(musicEventSchema(cityBySlug("demak"),fixture),null);
  assert.equal(musicEventSchema(city,fixture)["@type"],"MusicEvent");
  assert.equal(musicEventSchema(city,fixture).location.address.streetAddress,fixture.address);
+});
+
+test("archive is discoverable and event schema is gated by approved visible details",()=>{
+ assert.deepEqual(approvedEventDetails,{});
+ assert.match(source("app/arsip/periode-01/page.tsx"),/publicSeo\(/);
+ assert.match(source("components/mbg/period02-home.tsx"),/href="\/arsip\/periode-01"/);
+ assert.match(source("app/periode-02/[city]/page.tsx"),/live&&event&&<script/);
+ assert.match(source("app/periode-02/[city]/page.tsx"),/event\.startDate/);
 });
