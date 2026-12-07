@@ -5,6 +5,7 @@ import Link from "next/link"
 import { cityByCode, cityPath, publicEventFallbacks } from "@/lib/mbg02-seo.mjs"
 import dynamic from "next/dynamic"
 import { trackMbg } from "@/components/mbg/public-analytics"
+import { RotatingFooterWord } from "@/components/mbg/rotating-footer-word"
 const Turnstile = dynamic(()=>import("@/components/mbg/turnstile").then(m=>m.Turnstile),{ssr:false,loading:()=> <p role="status">Memuat verifikasi keamanan…</p>})
 import { validate, type ReservationFields, type ReservationErrors } from "@/lib/mbg02-validation"
 import { useEffect, useRef, useState } from "react"
@@ -13,8 +14,11 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpe
 const ASSET = "/brand/mbg-02/"
 type EventInfo = { code:string; city:string; date:number; dateIso:string; venue:string; address:string; mapsUrl:string; startLabel:string; status:"OPEN"|"CLOSED"|"UNKNOWN"; demoStatus:"OPEN"|"CLOSED"|"UNKNOWN" }
 const fallbackEvents: EventInfo[] = publicEventFallbacks().map(c=>({code:c.city_code,city:c.city_name,date:Number(c.event_date.slice(-2)),dateIso:c.event_date,venue:c.venue_name,address:"",mapsUrl:"",startLabel:"",status:"UNKNOWN",demoStatus:"UNKNOWN"}))
-function eventDay(e:EventInfo) { return new Intl.DateTimeFormat("id-ID",{weekday:"long",timeZone:"Asia/Jakarta"}).format(new Date(e.dateIso+"T00:00:00Z")) }
-function eventDate(e:EventInfo) { return new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"}).format(new Date(e.dateIso+"T00:00:00Z")) }
+const dayFormat=new Intl.DateTimeFormat("id-ID",{weekday:"long",timeZone:"Asia/Jakarta"})
+const dateFormat=new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"})
+const timeFormat=new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"})
+function eventDay(e:EventInfo) { return dayFormat.format(new Date(e.dateIso+"T00:00:00Z")) }
+function eventDate(e:EventInfo) { return dateFormat.format(new Date(e.dateIso+"T00:00:00Z")) }
 function safeMaps(value:unknown) { if(typeof value!=="string") return "";try{const u=new URL(value);return u.protocol==="https:"&&["maps.google.com","www.google.com","maps.app.goo.gl","goo.gl","google.com"].includes(u.hostname)&&!u.username&&!u.password?u.href:""}catch{return ""} }
 const links = [
   ["#lokasi-acara", "Lokasi Acara"], ["#tentang-acara", "Tentang Acara"],
@@ -31,7 +35,6 @@ const archive = [
   { src: "rbr-audience.webp", alt: "Penonton di Rumah Budaya Ratna", w: 850, h: 1275 },
   { src: "rbr-stage.webp", alt: "Suasana panggung MBG pada malam hari", w: 850, h: 1275 },
 ]
-const words = ["PERJUMPAAN","CERITA","PERCAKAPAN","RUANG TEMU","INGATAN","PERJALANAN","KAWAN","PULANG"]
 
 function Art({ file, alt, width, height, className, priority = false, sizes = "(max-width: 767px) 100vw, 50vw" }: { file: string; alt: string; width: number; height: number; className?: string; priority?: boolean; sizes?: string }) {
   return <Image src={ASSET + file} alt={alt} width={width} height={height} sizes={sizes} className={className} priority={priority} />
@@ -55,7 +58,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
   useEffect(()=>{const controller=new AbortController();setMasterState("loading");void (async()=>{try{
     const response=await fetch(demo?"/api/mbg02-preview/registration?events=1":"/api/mbg02-events",{cache:"no-store",signal:controller.signal});const data=await response.json();
     if(!response.ok||data.success!==true||(demo?data.test_only!==true:data.test_only!==false)||!Array.isArray(data.events)||data.events.length!==6)throw new Error("master");
-    const next=fallbackEvents.map(f=>{const r=data.events.find((x:Record<string,unknown>)=>x.city_code===f.code);if(!r||typeof r.city_name!=="string"||typeof r.event_date!=="string"||!/^2026-12-\d{2}$/.test(r.event_date)||!Number.isFinite(Date.parse(r.event_date))||!["OPEN","CLOSED"].includes(r.registration_status)||(demo&&!["OPEN","CLOSED"].includes(r.demo_status)))throw new Error("master");return {...f,city:r.city_name,date:Number(r.event_date.slice(-2)),dateIso:r.event_date,venue:typeof r.venue_name==="string"&&r.venue_name.trim()&&!(f.code==="TSK"&&r.venue_name==="Veloce Garage (tentatif)")?r.venue_name:f.venue,address:typeof r.venue_address==="string"?r.venue_address:"",mapsUrl:safeMaps(r.maps_url),startLabel:typeof r.starts_at==="string"&&Number.isFinite(Date.parse(r.starts_at))?new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(r.starts_at))+" WIB":"",status:r.registration_status,demoStatus:demo?r.demo_status:"UNKNOWN"} as EventInfo});
+    const next=fallbackEvents.map(f=>{const r=data.events.find((x:Record<string,unknown>)=>x.city_code===f.code);if(!r||typeof r.city_name!=="string"||typeof r.event_date!=="string"||!/^2026-12-\d{2}$/.test(r.event_date)||!Number.isFinite(Date.parse(r.event_date))||!["OPEN","CLOSED"].includes(r.registration_status)||(demo&&!["OPEN","CLOSED"].includes(r.demo_status)))throw new Error("master");return {...f,city:r.city_name,date:Number(r.event_date.slice(-2)),dateIso:r.event_date,venue:typeof r.venue_name==="string"&&r.venue_name.trim()&&!(f.code==="TSK"&&r.venue_name==="Veloce Garage (tentatif)")?r.venue_name:f.venue,address:typeof r.venue_address==="string"?r.venue_address:"",mapsUrl:safeMaps(r.maps_url),startLabel:typeof r.starts_at==="string"&&Number.isFinite(Date.parse(r.starts_at))?timeFormat.format(new Date(r.starts_at))+" WIB":"",status:r.registration_status,demoStatus:demo?r.demo_status:"UNKNOWN"} as EventInfo});
     if(!controller.signal.aborted){setEvents(next);setMasterState("ready")}
   }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload,demo])
   const [selectedEventIndex, setSelectedEventIndex] = useState(()=>Math.max(0,fallbackEvents.findIndex(e=>e.code===initialCity)))
@@ -77,15 +80,9 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
   const requestId = useRef("")
   const pendingCity = useRef("")
   const submittingRef = useRef(false)
-  const [word, setWord] = useState(0)
   const [photo, setPhoto] = useState<number | null>(null)
   const reservation = useRef<HTMLDialogElement>(null)
   const gallery = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const timer = window.setInterval(() => setWord(v => (v + 1) % words.length), 1800)
-    return () => window.clearInterval(timer)
-  }, [])
   function openReservation(selected: string) {
     if (submittingRef.current || masterState!=="ready" || !events.some(e => e.city === selected && mayReserve(e))) return
     setCaptcha("");setCaptchaReset(v=>v+1);setDialogOpen(true);setRetryLocked(false);setProofName("");setProofEmail(false)
@@ -266,52 +263,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
               </div>
             </article>
           </div>
-          <style>{`
-            /* City Explorer — scoped to Lokasi Acara, existing palette and typeface */
-            #lokasi-acara .m02-explorer-intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(20px,5vw,70px);margin:28px 0 32px}
-            #lokasi-acara .m02-explorer-van{width:100%;max-width:430px;max-height:300px;object-fit:contain;justify-self:center}
-            #lokasi-acara .m02-explorer-summary{display:grid;gap:12px;justify-items:start;min-width:0}
-            #lokasi-acara .m02-explorer-period{font-size:12px;font-weight:700;letter-spacing:.11em;color:var(--mbg-foreground)}
-            #lokasi-acara .m02-explorer-summary h3{font-size:clamp(26px,4vw,52px);font-weight:800;line-height:1.1;letter-spacing:-.045em;color:var(--mbg-secondary)}
-            #lokasi-acara .m02-explorer-summary p{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--mbg-foreground)}
-            #lokasi-acara .m02-explorer-summary p svg{flex-shrink:0;color:var(--mbg-secondary)}
-            #lokasi-acara .m02-explorer-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-            #lokasi-acara .m02-explorer-label h3{font-size:15px;font-weight:600;color:var(--mbg-foreground)}
-            #lokasi-acara .m02-explorer-label>span{font-size:12px;color:var(--mbg-secondary);font-variant-numeric:tabular-nums}
-            #lokasi-acara .m02-explorer-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:20px}
-            #lokasi-acara .m02-explorer-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:76px;padding:12px;border:1px solid var(--mbg-secondary);border-radius:8px;background:var(--mbg-background);color:var(--mbg-secondary);text-align:left;cursor:pointer;transition:background .18s,color .18s}
-            #lokasi-acara .m02-explorer-choice>span{font-size:11px;font-weight:500;color:var(--mbg-foreground);line-height:1.4}
-            #lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,1.25vw,15px);font-weight:700;line-height:1.3;overflow-wrap:anywhere}
-            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]{background:var(--mbg-secondary);color:var(--mbg-surface)}
-            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]>span{color:var(--mbg-surface)}
-            #lokasi-acara .m02-explorer-choice:not([aria-pressed="true"]):hover{background:var(--mbg-surface);border-color:var(--mbg-secondary);box-shadow:inset 0 0 0 1px var(--mbg-secondary)}
-            #lokasi-acara .m02-explorer-check{position:absolute;right:8px;top:8px;width:12px;height:12px}
-            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]>span{padding-right:10px}
-            #lokasi-acara .m02-explorer-detail{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);background:var(--mbg-background);border:1px solid #252B8035;border-radius:12px;overflow:hidden}
-            #lokasi-acara .m02-explorer-cover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:290px;padding:30px 18px;gap:10px;background:#252B8010;color:var(--mbg-secondary)}
-            #lokasi-acara .m02-explorer-cover::before{content:"";position:absolute;inset:14px;border:1px dashed #252B8050;border-radius:6px;pointer-events:none}
-            #lokasi-acara .m02-explorer-cover>span{font-size:11px;font-weight:600;letter-spacing:.12em}
-            #lokasi-acara .m02-explorer-cover>strong{font-size:clamp(22px,3vw,38px);font-weight:800;letter-spacing:-.04em;overflow-wrap:anywhere;max-width:100%}
-            #lokasi-acara .m02-explorer-cover>p{font-size:12px;color:var(--mbg-foreground)}
-            #lokasi-acara .m02-explorer-info{padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0}
-            #lokasi-acara .m02-explorer-title{display:flex;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid #29252426}
-            #lokasi-acara .m02-explorer-date{min-width:60px;display:flex;flex-direction:column;line-height:1.05;align-items:center;color:var(--mbg-secondary);border-right:2px solid var(--mbg-primary);padding-right:16px;flex-shrink:0}
-            #lokasi-acara .m02-explorer-date>strong{font-size:44px;font-weight:800;letter-spacing:-.06em}
-            #lokasi-acara .m02-explorer-date>span{font-size:11px;font-weight:700;letter-spacing:.1em;margin-top:5px}
-            #lokasi-acara .m02-explorer-title h3{font-size:clamp(22px,2.7vw,32px);font-weight:800;color:var(--mbg-secondary);overflow-wrap:anywhere}
-            #lokasi-acara .m02-explorer-venue{font-size:14px;font-weight:500;margin-top:5px!important}
-            #lokasi-acara .m02-explorer-facts{display:grid;gap:13px;padding-top:20px}
-            #lokasi-acara .m02-explorer-facts p{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mbg-foreground)}
-            #lokasi-acara .m02-explorer-facts svg{flex-shrink:0;color:var(--mbg-secondary)}
-            #lokasi-acara .m02-explorer-actions{display:grid;gap:10px}
-            #lokasi-acara .m02-event-status{font-size:11px;font-weight:500;color:var(--mbg-secondary)}
-            #lokasi-acara .m02-explorer-actions button:disabled{opacity:.55;cursor:not-allowed;transform:none}
-            #lokasi-acara .m02-explorer-actions .m02-btn{width:100%;white-space:normal;text-align:center}
-            @media(max-width:950px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(3,minmax(0,1fr))}#lokasi-acara .m02-explorer-choice>strong{font-size:15px}}
-            @media(max-width:767px){#lokasi-acara .m02-explorer-intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:24px 0}#lokasi-acara .m02-explorer-van{max-height:210px}#lokasi-acara .m02-explorer-summary{gap:8px}#lokasi-acara .m02-explorer-period{font-size:10px}#lokasi-acara .m02-explorer-summary p{font-size:11px}#lokasi-acara .m02-explorer-summary p svg{width:15px}#lokasi-acara .m02-explorer-choices{gap:8px}#lokasi-acara .m02-explorer-choice{min-height:70px;padding:10px 8px}#lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,3.4vw,14px)}#lokasi-acara .m02-explorer-choice>span{font-size:10px}#lokasi-acara .m02-explorer-check{right:4px;top:5px;width:10px;height:10px}#lokasi-acara .m02-explorer-detail{grid-template-columns:1fr}#lokasi-acara .m02-explorer-cover{min-height:155px;padding:24px 14px;gap:5px}#lokasi-acara .m02-explorer-cover>svg{width:26px;height:26px}#lokasi-acara .m02-explorer-info{padding:20px;gap:20px}}
-            @media(max-width:340px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
-          `}</style>
-        </section>
+            </section>
         {/* B: Editorial Journey */}
         <section id="tentang-acara" className="m02-section m02-cream">
           <div className="m02-wrap m02-editorial">
@@ -382,7 +334,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
       {/* A: Refined Original */}
       <footer id="kontak" className="m02-footer">
         <div className="m02-wrap">
-          <div className="m02-footer-top"><div className="m02-footer-id"><Image src="/images/logo-bgn.jpg" alt="Badan Gigs Nasional" width={50} height={50}/><div><strong>Manggung Bergizi Gratis.</strong><small>Dipersembahkan oleh Badan Gigs Nasional</small></div></div><div className="m02-closing">Musik, sajak, dan <span className="m02-score" key={word}>{words[word]}</span>.</div></div>
+          <div className="m02-footer-top"><div className="m02-footer-id"><Image src="/images/logo-bgn.jpg" alt="Badan Gigs Nasional" width={50} height={50}/><div><strong>Manggung Bergizi Gratis.</strong><small>Dipersembahkan oleh Badan Gigs Nasional</small></div></div><div className="m02-closing">Musik, sajak, dan <RotatingFooterWord/>.</div></div>
           <div className="m02-partners">Media Partner · Menunggu konfirmasi Periode 02</div>
           <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
         </div>
