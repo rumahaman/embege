@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHmac } from "node:crypto"
 import { isIP } from "node:net"
 import { parseRegistration, releaseTarget, validChallenge } from "@/lib/mbg02-release-contract.mjs"
+import { surabayaExternalConfig } from "@/lib/mbg02-external-venue.mjs"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 export const maxDuration=60
@@ -21,6 +22,7 @@ export async function POST(req:NextRequest){
   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4096){await reader.cancel();return reply({success:false,code:"INVALID_INPUT"},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()
   parsed=parseRegistration(JSON.parse(raw))
   if(!parsed)return reply({success:false,code:"INVALID_INPUT"},400)
+  if(parsed.payload.cityCode==="SBY"&&surabayaExternalConfig(process.env).external)return reply({success:false,code:"EXTERNAL_REGISTRATION"},409)
  }catch{return reply({success:false,code:"INVALID_INPUT"},400)}
  try{
   const challenge=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({secret:target.secret,response:parsed.captchaToken}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)})
