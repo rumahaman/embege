@@ -1,6 +1,8 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
+import { cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
 import { Turnstile } from "@/components/mbg/turnstile"
 import { validate, type ReservationFields, type ReservationErrors } from "@/lib/mbg02-validation"
 import { useEffect, useRef, useState } from "react"
@@ -12,7 +14,7 @@ const fallbackEvents: EventInfo[] = [
   { code:"DMK", city:"Demak", date:14, dateIso:"2026-12-14", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
   { code:"MDN", city:"Madiun", date:15, dateIso:"2026-12-15", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
   { code:"SBY", city:"Surabaya", date:16, dateIso:"2026-12-16", venue:"LSTARI Food & Common House", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-  { code:"TSK", city:"Tasikmalaya", date:17, dateIso:"2026-12-17", venue:"Veloce Garage (tentatif)", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
+  { code:"TSK", city:"Tasikmalaya", date:17, dateIso:"2026-12-17", venue:"Veloce Garage", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
   { code:"SKB", city:"Sukabumi", date:18, dateIso:"2026-12-18", venue:"Literastreet Coffee", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
   { code:"BGR", city:"Bogor", date:19, dateIso:"2026-12-19", venue:"Creofil Social Hub", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
 ]
@@ -40,7 +42,7 @@ function Art({ file, alt, width, height, className, priority = false, sizes = "(
   return <Image src={ASSET + file} alt={alt} width={width} height={height} sizes={sizes} className={className} priority={priority} />
 }
 
-export function Period02Home({mode="preview",siteKey="",registrationEnabled=false,surabayaExternal={external:false,url:""}}:{mode?:"preview"|"production";siteKey?:string;registrationEnabled?:boolean;surabayaExternal?:{external:boolean;url:string}}) {
+export function Period02Home({mode="preview",siteKey="",registrationEnabled=false,surabayaExternal={external:false,url:""},initialCity=""}:{mode?:"preview"|"production";siteKey?:string;registrationEnabled?:boolean;surabayaExternal?:{external:boolean;url:string};initialCity?:string}) {
   const demo=mode==="preview"
   const [captcha,setCaptcha]=useState("")
   const [captchaReset,setCaptchaReset]=useState(0)
@@ -58,10 +60,10 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
   useEffect(()=>{const controller=new AbortController();setMasterState("loading");void (async()=>{try{
     const response=await fetch(demo?"/api/mbg02-preview/registration?events=1":"/api/mbg02-events",{cache:"no-store",signal:controller.signal});const data=await response.json();
     if(!response.ok||data.success!==true||(demo?data.test_only!==true:data.test_only!==false)||!Array.isArray(data.events)||data.events.length!==6)throw new Error("master");
-    const next=fallbackEvents.map(f=>{const r=data.events.find((x:Record<string,unknown>)=>x.city_code===f.code);if(!r||typeof r.city_name!=="string"||typeof r.event_date!=="string"||!/^2026-12-\d{2}$/.test(r.event_date)||!Number.isFinite(Date.parse(r.event_date))||!["OPEN","CLOSED"].includes(r.registration_status)||(demo&&!["OPEN","CLOSED"].includes(r.demo_status)))throw new Error("master");return {...f,city:r.city_name,date:Number(r.event_date.slice(-2)),dateIso:r.event_date,venue:typeof r.venue_name==="string"&&r.venue_name.trim()?r.venue_name:f.venue,address:typeof r.venue_address==="string"?r.venue_address:"",mapsUrl:safeMaps(r.maps_url),startLabel:typeof r.starts_at==="string"&&Number.isFinite(Date.parse(r.starts_at))?new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(r.starts_at))+" WIB":"",status:r.registration_status,demoStatus:demo?r.demo_status:"UNKNOWN"} as EventInfo});
+    const next=fallbackEvents.map(f=>{const r=data.events.find((x:Record<string,unknown>)=>x.city_code===f.code);if(!r||typeof r.city_name!=="string"||typeof r.event_date!=="string"||!/^2026-12-\d{2}$/.test(r.event_date)||!Number.isFinite(Date.parse(r.event_date))||!["OPEN","CLOSED"].includes(r.registration_status)||(demo&&!["OPEN","CLOSED"].includes(r.demo_status)))throw new Error("master");return {...f,city:r.city_name,date:Number(r.event_date.slice(-2)),dateIso:r.event_date,venue:typeof r.venue_name==="string"&&r.venue_name.trim()&&!(f.code==="TSK"&&r.venue_name==="Veloce Garage (tentatif)")?r.venue_name:f.venue,address:typeof r.venue_address==="string"?r.venue_address:"",mapsUrl:safeMaps(r.maps_url),startLabel:typeof r.starts_at==="string"&&Number.isFinite(Date.parse(r.starts_at))?new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(r.starts_at))+" WIB":"",status:r.registration_status,demoStatus:demo?r.demo_status:"UNKNOWN"} as EventInfo});
     if(!controller.signal.aborted){setEvents(next);setMasterState("ready")}
   }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload,demo])
-  const [selectedEventIndex, setSelectedEventIndex] = useState(0)
+  const [selectedEventIndex, setSelectedEventIndex] = useState(()=>Math.max(0,fallbackEvents.findIndex(e=>e.code===initialCity)))
   const selectedEvent = events[selectedEventIndex]
   const [complete, setComplete] = useState(false)
   const [reservationNumber, setReservationNumber] = useState("")
@@ -221,6 +223,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
               </div>
             </div>
 
+            <nav aria-label="Halaman pertunjukan per kota" style={{display:"flex",flexWrap:"wrap",gap:12,margin:"10px 0",fontSize:12}}>{fallbackEvents.map(e=>{const c=cityByCode(e.code);return c?<Link className="m02-text-link" href={cityPath(c.slug)} key={e.code}>{c.name}{c.confirmed?"":" (tentatif)"}</Link>:null})}</nav>
             <div className="m02-explorer-label"><h3>Pilih kota pertunjukan</h3><span>{selectedEventIndex + 1} / {events.length}</span></div>
             <div className="m02-explorer-choices" role="group" aria-label="Pilih kota pertunjukan MBG 0.2">
               {events.map((e, i) => (
@@ -256,6 +259,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
                   {isExternal(selectedEvent)?(surabayaExternal.url?<a className="m02-btn" href={surabayaExternal.url} target="_blank" rel="noopener noreferrer">Reservasi melalui venue <ArrowUpRight size={17} aria-hidden="true"/></a>:<button type="button" className="m02-btn" disabled>Tautan reservasi menyusul</button>):masterState==="ready"&&mayReserve(selectedEvent)?reserve(selectedEvent.city,"Reservasi "+selectedEvent.city+(demo?" (internal)":"")):<button type="button" className="m02-btn" disabled>{masterState==="loading"?"Memuat status…":demo?"Reservasi internal tidak tersedia":"Registrasi belum dibuka"}</button>}
                   {isExternal(selectedEvent)&&<p className="m02-location-pending">Reservasi Surabaya dikelola oleh pihak venue. {surabayaExternal.url?"Tautan dibuka di tab baru.":"Informasi akan diperbarui setelah tautan resmi tersedia."}</p>}
                    {masterState==="error"&&<button type="button" className="m02-text-link" onClick={()=>setMasterReload(v=>v+1)}>Muat ulang data venue</button>}
+                  {cityByCode(selectedEvent.code)&&<Link className="m02-text-link" href={cityPath(cityByCode(selectedEvent.code)!.slug)}>Detail pertunjukan {selectedEvent.city} <ArrowUpRight size={14}/></Link>}
                   {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} target="_blank" rel="noopener noreferrer">Lihat lokasi di Google Maps <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
                 </div>
               </div>
