@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { headers } from "next/headers"
-import { cityBySlug, cities, cityPath, cityTitle, cityDescription, breadcrumbSchema, indexableHost, safeJsonLd } from "@/lib/mbg02-seo.mjs"
+import { cityBySlug, cities, cityPath, cityTitle, cityDescription, breadcrumbSchema, indexableHost, safeJsonLd, cityMapSearch } from "@/lib/mbg02-seo.mjs"
 import { publicSeo } from "@/app/seo-metadata"
 export const dynamic="force-dynamic"
 type Props={params:Promise<{city:string}>}
@@ -24,7 +24,8 @@ export default async function CityPage({params}:Props){
  <h2 style={{fontSize:24,fontWeight:700}}>Informasi pertunjukan</h2>
  <p><strong>Tanggal:</strong> {city.day}{!city.confirmed?" (tentatif)":""}</p>
  <p><strong>Venue:</strong> {city.venue||"Belum dikonfirmasi"}</p>
- <p>{city.confirmed?"Jam dan alamat lengkap dapat diperiksa di informasi lokasi acara terbaru.":"Rencana pertunjukan masih tentatif. Tunggu pengumuman resmi penyelenggara."}</p>
+ {city.address&&<><p><strong>Alamat publik:</strong> {city.address}</p><p style={{fontSize:12}}>Referensi alamat: <a href={city.addressSource} target="_blank" rel="noopener noreferrer" className="m02-text-link">Sumber lokasi</a>. Pin dan detail acara mengikuti konfirmasi penyelenggara.</p><a className="m02-text-link" href={cityMapSearch(city)} target="_blank" rel="noopener noreferrer">Cari venue di Google Maps ↗</a></>}
+ <p>{city.confirmed?"Jam pertunjukan dan informasi terbaru dapat diperiksa di halaman lokasi acara.":"Rencana pertunjukan masih tentatif. Tunggu pengumuman resmi penyelenggara."}</p>
  {city.code==="SBY"&&<p>Jika registrasi dikelola pihak venue, tombol reservasi resmi akan tersedia melalui pilihan Surabaya di halaman utama.</p>}
  <Link className="m02-btn" href={"/?city="+city.slug+"#lokasi-acara"}>Lihat lokasi dan status reservasi {city.name} →</Link>
  </section>
