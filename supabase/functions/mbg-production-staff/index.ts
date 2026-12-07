@@ -61,7 +61,7 @@ async function rpc(name:string,args:Json){
  const r=await request("/rest/v1/rpc/"+name,"POST",adminHeaders(),args);
  if(!r.ok){
  const code=r.value?.message;
- if(["STAFF_FORBIDDEN","SESSION_EXPIRED","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","INVALID_INPUT","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","DEMO_LIMIT","IDEMPOTENCY_CONFLICT"].includes(code))
+ if(["STAFF_FORBIDDEN","SESSION_EXPIRED","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","INVALID_INPUT","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","QUOTA_FULL","QUOTA_NOT_SET","DEMO_LIMIT","IDEMPOTENCY_CONFLICT"].includes(code))
   throw new Failure(code,code==="SESSION_EXPIRED"?401:code==="STAFF_FORBIDDEN"?403:code==="DEMO_LIMIT"?429:400);
  throw new Failure("DATABASE_ERROR",502);
  }
@@ -80,7 +80,7 @@ async function identity(key:string,token:string){
 async function action(key:string,token:string,kind:string,b:Json={}){
  const i=await identity(key,token);
  const r=await request("/rest/v1/rpc/mbg_release_staff","POST",adminHeaders(),{p_uid:i.uid,p_sid:i.sid,p_action:kind,p_city:b.cityCode??null,p_exp:new Date(i.exp*1000).toISOString(),p_data:kind==="ots"?{requestId:b.requestId,name:b.name,whatsapp:b.whatsapp,email:b.email,instagram:b.instagram,sajakAgreed:b.sajakAgreed,identityAgreed:b.identityAgreed,privacyAgreed:b.privacyAgreed,privacyVersion:b.privacyVersion}:{query:b.query??null,field:b.field??null,registrationId:b.registrationId??null,proof:b.proof??null,sajak:b.sajak===true,stamp:b.stamp===true}});
- if(!r.ok){const code=["RELEASE_DISABLED","STAFF_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","RATE_LIMIT","IDEMPOTENCY_CONFLICT","EVENT_NOT_FOUND"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="STAFF_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="RATE_LIMIT"?429:code==="DATABASE_ERROR"?502:400);}
+ if(!r.ok){const code=["RELEASE_DISABLED","STAFF_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","REGISTRATION_NOT_FOUND","REGISTRATION_CANCELLED","DESK_STEPS_REQUIRED","RESERVATION_CLOSED","QUOTA_FULL","QUOTA_NOT_SET","RATE_LIMIT","IDEMPOTENCY_CONFLICT","EVENT_NOT_FOUND"].includes(r.value?.message)?r.value.message:"DATABASE_ERROR";throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="STAFF_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="RATE_LIMIT"?429:code==="DATABASE_ERROR"?502:400);}
  return r.value;
 }
 Deno.serve(async req=>{
