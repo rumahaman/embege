@@ -55,7 +55,7 @@ begin
  if not found then raise exception 'SESSION_EXPIRED';end if;
  if p_action='logout' then update mbg_release_private.admin_sessions set revoked_at=now() where session_id=p_sid;return jsonb_build_object('logged_out',true);end if;
  if p_action='save_event' then
-  if jsonb_typeof(p_data) is distinct from 'object' or not(p_data ?& array['revision','venue_name','venue_address','maps_url','start_time','demo_status','ots_enabled']) or (select count(*) from jsonb_object_keys(p_data))<>case when p_data ? 'quota' then 8 else 7 end then raise exception 'INVALID_INPUT';end if;
+  if jsonb_typeof(p_data) is distinct from 'object' or not(p_data ?& array['revision','venue_name','venue_address','maps_url','start_time','demo_status','ots_enabled']) or (select count(*) from jsonb_object_keys(p_data))<>(case when p_data ? 'quota' then 8 else 7 end) then raise exception 'INVALID_INPUT';end if;
   select * into ev from public.events where edition_id=p_edition and city_code=p_city for update;
   if not found then raise exception 'EVENT_NOT_FOUND';end if;
   if p_data->>'revision' is distinct from md5(jsonb_build_array(ev.venue_name,ev.venue_address,ev.maps_url,ev.starts_at,ev.registration_status,ev.ots_enabled,ev.quota)::text) then raise exception 'STALE_EVENT';end if;
@@ -65,7 +65,11 @@ begin
   new_quota:=ev.quota;
   if p_data ? 'quota' then
    if p_data->'quota'='null'::jsonb then new_quota:=null;
-   elsif jsonb_typeof(p_data->'quota')='number' and coalesce(p_data->>'quota','')~'^[1-9][0-9]{0,4}
+   elsif jsonb_typeof(p_data->'quota')='number' and coalesce(p_data->>'quota','')~'^[1-9][0-9]{0,4}$' then
+    new_quota:=(p_data->>'quota')::integer;
+    if new_quota>10000 then raise exception 'INVALID_INPUT';end if;
+   else raise exception 'INVALID_INPUT';end if;
+  end if;
   -- Admin may prepare details, but cannot open a city or OTS while owner master gate is off.
   if p_edition='MBG-002' and ((city_status='OPEN' and not exists(select 1 from public.mbg_release_config where singleton and environment='PRODUCTION' and registration_enabled)) or (allow_ots and not exists(select 1 from public.mbg_release_config where singleton and environment='PRODUCTION' and ots_enabled))) then raise exception 'REAL_EDITION_LOCKED';end if;
   if start_time is not null then starts:=(ev.event_date+start_time::time) at time zone 'Asia/Jakarta';end if;
@@ -81,36 +85,6 @@ begin
  elsif p_action not in ('start','snapshot') or p_action is null then raise exception 'INVALID_INPUT';end if;
  select coalesce(jsonb_agg(to_jsonb(t) order by t.event_date),'[]') into events from (
  select e.city_code,e.city_name,e.event_date,e.venue_name,e.venue_address,e.maps_url,to_char(e.starts_at at time zone 'Asia/Jakarta','HH24:MI') start_time,e.registration_status real_status,e.registration_status demo_status,e.ots_enabled,e.last_sequence,e.quota,
- md5(jsonb_build_array(e.venue_name,e.venue_address,e.maps_url,e.starts_at,e.registration_status,e.ots_enabled,e.quota)::text) revision,
- (select count(*) from public.registrations r where r.event_id=e.id and r.status='REGISTERED') registered,
- (select count(*) from public.registrations r where r.event_id=e.id and r.status='REGISTERED' and r.source='ONLINE') online,
- (select count(*) from public.registrations r where r.event_id=e.id and r.status='REGISTERED' and r.source='OTS') ots,
- (select count(*) from public.registrations r join public.check_ins c on c.registration_id=r.id where r.event_id=e.id and r.status='REGISTERED') checked_in,
- (select count(*) from public.registrations r where r.event_id=e.id and r.status='CANCELLED') cancelled
- from public.events e where e.edition_id=p_edition) t;
- select coalesce(jsonb_agg(to_jsonb(t) order by t.city_code,t.staff_name),'[]') into staff from (select e.city_code,e.city_name,s.user_id,s.display_name staff_name,s.active staff_active from public.staff_event_access x join public.staff_profiles s on s.user_id=x.user_id join public.events e on e.id=x.event_id where e.edition_id=p_edition) t;
- select count(*) into total from public.registrations r join public.events e on e.id=r.event_id where e.edition_id=p_edition;
- select coalesce(jsonb_agg(to_jsonb(t) order by t.reservation_number),'[]') into participants from (select e.city_code,e.city_name,r.reservation_number,r.source,r.status,(c.id is not null) checked_in,c.checked_in_at from public.registrations r join public.events e on e.id=r.event_id left join public.check_ins c on c.registration_id=r.id where e.edition_id=p_edition order by r.reservation_number limit 1000) t;
- select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at desc),'[]') into history from (select city_code,action,created_at from mbg_release_private.admin_audit order by created_at desc limit 25) t;
- return jsonb_build_object('admin_name',who,'expires_at',expiry,'events',events,'participants',participants,'participant_total',total,'staff',staff,'audit',history);
-end $$; and (p_data->>'quota')::integer<=10000 then new_quota:=(p_data->>'quota')::integer;
-   else raise exception 'INVALID_INPUT';end if;
-  end if;
-  -- Admin may prepare details, but cannot open a city or OTS while owner master gate is off.
-  if p_edition='MBG-002' and ((city_status='OPEN' and not exists(select 1 from public.mbg_release_config where singleton and environment='PRODUCTION' and registration_enabled)) or (allow_ots and not exists(select 1 from public.mbg_release_config where singleton and environment='PRODUCTION' and ots_enabled))) then raise exception 'REAL_EDITION_LOCKED';end if;
-  if start_time is not null then starts:=(ev.event_date+start_time::time) at time zone 'Asia/Jakarta';end if;
-  update public.events set venue_name=venue,venue_address=address,maps_url=maps,starts_at=starts,registration_status=city_status,ots_enabled=allow_ots where id=ev.id;
-  insert into mbg_release_private.admin_audit(actor,city_code,action) values(p_uid,p_city,'EVENT_UPDATE');
- elsif p_action='staff_active' then
-  if jsonb_typeof(p_data) is distinct from 'object' or jsonb_typeof(p_data->'active') is distinct from 'boolean' or (select count(*) from jsonb_object_keys(p_data))<>2 or coalesce(p_data->>'user_id','') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'INVALID_INPUT';end if;
-  target:=(p_data->>'user_id')::uuid;
-  if not exists(select 1 from public.staff_event_access x join public.events e on e.id=x.event_id where x.user_id=target and e.edition_id=p_edition and e.city_code=p_city) then raise exception 'STAFF_NOT_FOUND';end if;
-  update public.staff_profiles set active=(p_data->>'active')::boolean where user_id=target;
-  update mbg_release_private.staff_sessions set revoked_at=now() where user_id=target and revoked_at is null;
-  insert into mbg_release_private.admin_audit(actor,city_code,action) values(p_uid,p_city,case when (p_data->>'active')::boolean then 'STAFF_ENABLE' else 'STAFF_DISABLE' end);
- elsif p_action not in ('start','snapshot') or p_action is null then raise exception 'INVALID_INPUT';end if;
- select coalesce(jsonb_agg(to_jsonb(t) order by t.event_date),'[]') into events from (
- select e.city_code,e.city_name,e.event_date,e.venue_name,e.venue_address,e.maps_url,to_char(e.starts_at at time zone 'Asia/Jakarta','HH24:MI') start_time,e.registration_status real_status,e.registration_status demo_status,e.ots_enabled,e.last_sequence,
  md5(jsonb_build_array(e.venue_name,e.venue_address,e.maps_url,e.starts_at,e.registration_status,e.ots_enabled,e.quota)::text) revision,
  (select count(*) from public.registrations r where r.event_id=e.id and r.status='REGISTERED') registered,
  (select count(*) from public.registrations r where r.event_id=e.id and r.status='REGISTERED' and r.source='ONLINE') online,
