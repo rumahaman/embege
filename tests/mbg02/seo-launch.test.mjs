@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SITE_ORIGIN,SITE_HOST,canonicalUrl,indexableHost,seoEnabled,cities,cityBySlug,cityTitle,cityDescription,cityPath,sitemapUrls,siteSchema,breadcrumbSchema,safeJsonLd } from "../../lib/mbg02-seo.mjs";
+import { SITE_ORIGIN,SITE_HOST,canonicalUrl,indexableHost,seoEnabled,cities,cityBySlug,cityTitle,cityDescription,cityPath,sitemapUrls,siteSchema,breadcrumbSchema,safeJsonLd,cityMapSearch,musicEventSchema } from "../../lib/mbg02-seo.mjs";
 import { releaseTarget,validChallenge } from "../../lib/mbg02-release-contract.mjs";
 const live={VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",MBG_PRODUCTION_SEO_ENABLED:"true"};
 const source=(path)=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
@@ -45,4 +45,18 @@ test("canonical registration and admin/staff security checks stay strict",()=>{
  assert.equal(releaseTarget({...env,MBG_PRODUCTION_ORIGIN:"https://manggungbergizigratis.id"}),null);
  assert.equal(validChallenge({success:true,hostname:SITE_HOST,action:"mbg_reservation"},SITE_HOST),true);
  for(const p of ["app/api/mbg02-admin/route.ts","app/api/mbg02-staff/route.ts"])assert.match(source(p),/req.nextUrl.origin!==SITE_ORIGIN/);
+});
+
+test("venue search links are available only for confirmed public address records",()=>{
+ for(const city of cities){const link=cityMapSearch(city);if(city.confirmed){assert.ok(city.addressSource.startsWith("https://"));assert.equal(new URL(link).hostname,"www.google.com");assert.equal(new URL(link).searchParams.get("query"),city.venue+" "+city.address)}else assert.equal(link,"");}
+});
+test("MusicEvent is not emitted for unapproved, tentative or inconsistent details",()=>{
+ const city=cityBySlug("surabaya");
+ const fixture={approved:true,address:"Jl. Contoh 123, Surabaya",startsAt:"2026-12-16T19:00:00+07:00"};
+ assert.equal(musicEventSchema(city,{}),null);
+ assert.equal(musicEventSchema(city,{...fixture,approved:false}),null);
+ assert.equal(musicEventSchema(city,{...fixture,startsAt:"2026-12-17T19:00:00+07:00"}),null);
+ assert.equal(musicEventSchema(cityBySlug("demak"),fixture),null);
+ assert.equal(musicEventSchema(city,fixture)["@type"],"MusicEvent");
+ assert.equal(musicEventSchema(city,fixture).location.address.streetAddress,fixture.address);
 });
