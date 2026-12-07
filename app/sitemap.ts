@@ -1,4 +1,5 @@
 import type {MetadataRoute} from "next"
-import {seoEnabled} from "@/lib/mbg02-seo.mjs"
+import {headers} from "next/headers"
+import {indexableHost,sitemapUrls} from "@/lib/mbg02-seo.mjs"
 export const dynamic="force-dynamic"
-export default function sitemap():MetadataRoute.Sitemap{return seoEnabled(process.env)?[{url:"https://manggungbergizigratis.id",changeFrequency:"weekly",priority:1}]:[]}
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{return indexableHost(process.env,(await headers()).get("host"))?sitemapUrls().map(url=>({url})):[]}
