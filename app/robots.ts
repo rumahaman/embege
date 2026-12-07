@@ -1,6 +1,7 @@
 import type {MetadataRoute} from "next"
-import {seoEnabled} from "@/lib/mbg02-seo.mjs"
+import {headers} from "next/headers"
+import {indexableHost,canonicalUrl} from "@/lib/mbg02-seo.mjs"
 export const dynamic="force-dynamic"
-export default function robots():MetadataRoute.Robots{
- return seoEnabled(process.env)?{rules:{userAgent:"*",allow:"/",disallow:["/api/","/admin","/check-in"]},sitemap:"https://manggungbergizigratis.id/sitemap.xml"}:{rules:{userAgent:"*",disallow:"/"}}
+export default async function robots():Promise<MetadataRoute.Robots>{
+ return indexableHost(process.env,(await headers()).get("host"))?{rules:{userAgent:"*",allow:"/",disallow:["/api/"]},sitemap:canonicalUrl("/sitemap.xml")}:{rules:{userAgent:"*",disallow:"/"}}
 }
