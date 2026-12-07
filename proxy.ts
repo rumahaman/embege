@@ -32,8 +32,8 @@ export function proxy(request: NextRequest) {
       process.env.VERCEL_ENV === "production" && process.env.VERCEL_GIT_COMMIT_REF === "main" &&
       process.env.MBG_PRODUCTION_REGISTRATION_ENABLED === "true") return NextResponse.next()
   if (path.startsWith("/api/")) {
-    return NextResponse.json({ success: false, message: "API disabled in preview." }, { status: 503, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } })
+    return NextResponse.json({ success: false, message: "Layanan belum tersedia." }, { status: 503, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } })
   }
-  return NextResponse.redirect(new URL("/?preview=check-in-disabled", request.url))
+  return NextResponse.redirect(new URL("/", request.url))
 }
 export const config = { matcher: ["/api/:path*", "/check-in/:path*", "/admin/:path*"] }
