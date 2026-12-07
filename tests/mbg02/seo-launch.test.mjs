@@ -73,5 +73,6 @@ test("archive is discoverable and event schema is gated by approved visible deta
  const rows=publicEventFallbacks();assert.equal(rows.length,6);
  for(const row of rows){const c=cities.find(x=>x.code===row.city_code);assert.equal(row.city_name,c.name);assert.equal(row.event_date,c.date);assert.equal(row.venue_name,c.venue);assert.equal(row.registration_status,"CLOSED");}
  assert.match(source("app/api/mbg02-events/route.ts"),/publicEventFallbacks\(\)/);
- assert.match(source("components/mbg/period02-home.tsx"),/publicEventFallbacks\(\)/);
+ assert.match(source("lib/mbg02-event-master.ts"),/publicEventFallbacks\(\)/);
+ assert.match(source("components/mbg/period02-home.tsx"),/parseEventMaster\(data,demo\)/);
  });
