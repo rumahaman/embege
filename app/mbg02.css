@@ -58,3 +58,50 @@ body{margin:0;background:var(--mbg-background);color:var(--mbg-foreground)}
 .m02 a.m02-btn{color:var(--mbg-surface)}
 .m02-desktop-reserve .m02-btn{padding:9px 15px;font-size:11px;gap:9px;border-radius:6px;line-height:1.5}
 .m02-desktop-reserve .m02-btn svg{width:13px;height:13px;flex-shrink:0}
+
+/* Reservation dialog styles, extracted verbatim from Period02Home. */
+
+            /* City Explorer — scoped to Lokasi Acara, existing palette and typeface */
+            #lokasi-acara .m02-explorer-intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(20px,5vw,70px);margin:28px 0 32px}
+            #lokasi-acara .m02-explorer-van{width:100%;max-width:430px;max-height:300px;object-fit:contain;justify-self:center}
+            #lokasi-acara .m02-explorer-summary{display:grid;gap:12px;justify-items:start;min-width:0}
+            #lokasi-acara .m02-explorer-period{font-size:12px;font-weight:700;letter-spacing:.11em;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-summary h3{font-size:clamp(26px,4vw,52px);font-weight:800;line-height:1.1;letter-spacing:-.045em;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-summary p{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-summary p svg{flex-shrink:0;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+            #lokasi-acara .m02-explorer-label h3{font-size:15px;font-weight:600;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-label>span{font-size:12px;color:var(--mbg-secondary);font-variant-numeric:tabular-nums}
+            #lokasi-acara .m02-explorer-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:20px}
+            #lokasi-acara .m02-explorer-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:76px;padding:12px;border:1px solid var(--mbg-secondary);border-radius:8px;background:var(--mbg-background);color:var(--mbg-secondary);text-align:left;cursor:pointer;transition:background .18s,color .18s}
+            #lokasi-acara .m02-explorer-choice>span{font-size:11px;font-weight:500;color:var(--mbg-foreground);line-height:1.4}
+            #lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,1.25vw,15px);font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]{background:var(--mbg-secondary);color:var(--mbg-surface)}
+            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]>span{color:var(--mbg-surface)}
+            #lokasi-acara .m02-explorer-choice:not([aria-pressed="true"]):hover{background:var(--mbg-surface);border-color:var(--mbg-secondary);box-shadow:inset 0 0 0 1px var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-check{position:absolute;right:8px;top:8px;width:12px;height:12px}
+            #lokasi-acara .m02-explorer-choice[aria-pressed="true"]>span{padding-right:10px}
+            #lokasi-acara .m02-explorer-detail{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);background:var(--mbg-background);border:1px solid #252B8035;border-radius:12px;overflow:hidden}
+            #lokasi-acara .m02-explorer-cover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:290px;padding:30px 18px;gap:10px;background:#252B8010;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-cover::before{content:"";position:absolute;inset:14px;border:1px dashed #252B8050;border-radius:6px;pointer-events:none}
+            #lokasi-acara .m02-explorer-cover>span{font-size:11px;font-weight:600;letter-spacing:.12em}
+            #lokasi-acara .m02-explorer-cover>strong{font-size:clamp(22px,3vw,38px);font-weight:800;letter-spacing:-.04em;overflow-wrap:anywhere;max-width:100%}
+            #lokasi-acara .m02-explorer-cover>p{font-size:12px;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-info{padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0}
+            #lokasi-acara .m02-explorer-title{display:flex;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid #29252426}
+            #lokasi-acara .m02-explorer-date{min-width:60px;display:flex;flex-direction:column;line-height:1.05;align-items:center;color:var(--mbg-secondary);border-right:2px solid var(--mbg-primary);padding-right:16px;flex-shrink:0}
+            #lokasi-acara .m02-explorer-date>strong{font-size:44px;font-weight:800;letter-spacing:-.06em}
+            #lokasi-acara .m02-explorer-date>span{font-size:11px;font-weight:700;letter-spacing:.1em;margin-top:5px}
+            #lokasi-acara .m02-explorer-title h3{font-size:clamp(22px,2.7vw,32px);font-weight:800;color:var(--mbg-secondary);overflow-wrap:anywhere}
+            #lokasi-acara .m02-explorer-venue{font-size:14px;font-weight:500;margin-top:5px!important}
+            #lokasi-acara .m02-explorer-facts{display:grid;gap:13px;padding-top:20px}
+            #lokasi-acara .m02-explorer-facts p{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mbg-foreground)}
+            #lokasi-acara .m02-explorer-facts svg{flex-shrink:0;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-actions{display:grid;gap:10px}
+            #lokasi-acara .m02-event-status{font-size:11px;font-weight:500;color:var(--mbg-secondary)}
+            #lokasi-acara .m02-explorer-actions button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+            #lokasi-acara .m02-explorer-actions .m02-btn{width:100%;white-space:normal;text-align:center}
+            @media(max-width:950px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(3,minmax(0,1fr))}#lokasi-acara .m02-explorer-choice>strong{font-size:15px}}
+            @media(max-width:767px){#lokasi-acara .m02-explorer-intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:24px 0}#lokasi-acara .m02-explorer-van{max-height:210px}#lokasi-acara .m02-explorer-summary{gap:8px}#lokasi-acara .m02-explorer-period{font-size:10px}#lokasi-acara .m02-explorer-summary p{font-size:11px}#lokasi-acara .m02-explorer-summary p svg{width:15px}#lokasi-acara .m02-explorer-choices{gap:8px}#lokasi-acara .m02-explorer-choice{min-height:70px;padding:10px 8px}#lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,3.4vw,14px)}#lokasi-acara .m02-explorer-choice>span{font-size:10px}#lokasi-acara .m02-explorer-check{right:4px;top:5px;width:10px;height:10px}#lokasi-acara .m02-explorer-detail{grid-template-columns:1fr}#lokasi-acara .m02-explorer-cover{min-height:155px;padding:24px 14px;gap:5px}#lokasi-acara .m02-explorer-cover>svg{width:26px;height:26px}#lokasi-acara .m02-explorer-info{padding:20px;gap:20px}}
+            @media(max-width:340px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+          
