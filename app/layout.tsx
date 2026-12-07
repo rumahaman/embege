@@ -13,7 +13,7 @@ const poppins = Poppins({
 
 export function generateMetadata(): Metadata {
  const live=seoEnabled(process.env)
- const title=process.env.VERCEL_ENV==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"?"Manggung Bergizi Gratis 0.2 — Aldy Amis":"MBG 0.2 — Development Preview"
+ const title="Manggung Bergizi Gratis 0.2 — Aldy Amis"
  const description="Manggung Bergizi Gratis, Intimate Show-nya Aldy Amis. Periode 02, 14–19 Desember 2026."
  return {
   title,
