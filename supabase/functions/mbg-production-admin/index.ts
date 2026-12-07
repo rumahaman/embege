@@ -1,4 +1,4 @@
-// MBG staging-only Edge Function. No browser-facing privileged keys.
+// MBG production-only Edge Function. No browser-facing privileged keys.
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from "npm:jose@6.2.18";
 
 const STAGING_URL="https://hqvrpatdyvyjwxmwvhyo.supabase.co";
@@ -59,16 +59,17 @@ function authHeaders(key:string,token?:string) {
 }
 // Separate administrator account; no auto-provisioning and no demo login.
 async function adminRpc(uid:string,sid:string,kind:string,exp:number,b:Json={}){
- const r=await request("/rest/v1/rpc/mbg_release_admin","POST",adminHeaders(),{
+ const ops=kind==="ops";
+ const r=await request(ops?"/rest/v1/rpc/mbg_release_ops":"/rest/v1/rpc/mbg_release_admin","POST",adminHeaders(),ops?{p_uid:uid,p_sid:sid,p_action:b.data?.operation,p_city:b.cityCode??null,p_data:Object.fromEntries(Object.entries(b.data??{}).filter(([k])=>k!=="operation"))}:{
  p_user_id:uid,p_session_id:sid,p_action:kind,p_expires_at:new Date(exp*1000).toISOString(),p_city_code:b.cityCode??null,p_data:b.data??{}
  });
  if(!r.ok){
   const code=r.value?.message;
-  if(["RELEASE_DISABLED","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND"].includes(code))throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="ADMIN_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="STALE_EVENT"||code==="REAL_EDITION_LOCKED"?409:400);
+  if(["RELEASE_DISABLED","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT"].includes(code))throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="ADMIN_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="STALE_EVENT"||code==="REAL_EDITION_LOCKED"?409:400);
   throw new Failure("DATABASE_ERROR",502);
  }
  if(r.value?.test_only!==false)throw new Failure("DATABASE_ERROR",502);
- return r.value;
+ return ops?{test_only:false,ops:r.value}:r.value;
 }
 async function identity(key:string,token:string){
  if(!token||token.length>3800)throw new Failure("SESSION_EXPIRED",401);
@@ -108,6 +109,10 @@ Deno.serve(async(req)=>{
    await action(key,token,"logout");
    await request("/auth/v1/logout?scope=local","POST",authHeaders(key,token)).catch(()=>null);
    return reply({success:true,test_only:false,logged_out:true});
+  }
+  if(b.action==="ops"){
+   if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!b.data||typeof b.data!=="object"||Array.isArray(b.data)||!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save"].includes(b.data.operation))throw new Failure("INVALID_INPUT",400);
+   return reply({success:true,...await action(key,token,"ops",b)});
   }
   if(!["save_event","staff_active"].includes(b.action)||Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))throw new Failure("INVALID_INPUT",400);
   return reply({success:true,...await action(key,token,b.action,b)});
