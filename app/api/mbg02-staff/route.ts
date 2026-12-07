@@ -17,10 +17,10 @@ function clear(r:NextResponse) {
 }
 async function forward(req:NextRequest,data?:Record<string,unknown>,diagnostic=false) {
   if(process.env.VERCEL_ENV!=="production"||process.env.VERCEL_GIT_COMMIT_REF!=="main"||process.env.MBG_PRODUCTION_STAFF_ENABLED!=="true"||!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||url===stagingUrl)
-    return result({success:false,code:"STAGING_DISABLED"},503)
+    return result({success:false,code:"RELEASE_DISABLED"},503)
   const workload=req.headers.get("x-vercel-oidc-token")
   const key=process.env.MBG_PRODUCTION_PUBLISHABLE_KEY
-  if(!workload||!key?.startsWith("sb_publishable_"))return result({success:false,code:"STAGING_CONFIG"},503)
+  if(!workload||!key?.startsWith("sb_publishable_"))return result({success:false,code:"RELEASE_CONFIG"},503)
   const token=req.cookies.get(cookieName)?.value||""
   const action=data?.action
   if(!diagnostic&&action!=="login"&&!token) return result({success:false,code:"SESSION_EXPIRED"},401)
