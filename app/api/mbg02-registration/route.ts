@@ -33,7 +33,7 @@ export async function POST(req:NextRequest){
   const upstream=await fetch(target.url+"/functions/v1/mbg-registration-release",{method:"POST",headers:{"apikey":target.key,"x-mbg-workload-token":oidc,"Content-Type":"application/json"},body:JSON.stringify({...parsed.payload,clientHash}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(16000)})
   const data=await upstream.json()
   if(!upstream.ok||data?.success!==true){
-   const code=["RELEASE_DISABLED","INVALID_INPUT","RATE_LIMIT","EVENT_NOT_FOUND","RESERVATION_CLOSED","IDEMPOTENCY_CONFLICT","DATABASE_ERROR","BACKEND_UNAVAILABLE"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
+   const code=["RELEASE_DISABLED","INVALID_INPUT","RATE_LIMIT","EVENT_NOT_FOUND","RESERVATION_CLOSED","QUOTA_FULL","QUOTA_NOT_SET","IDEMPOTENCY_CONFLICT","DATABASE_ERROR","BACKEND_UNAVAILABLE"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
    return reply({success:false,code},upstream.ok?502:upstream.status)
   }
   if(typeof data.reservation_number!=="string"||!/^MBG02-(DMK|MDN|SBY|TSK|SKB|BGR)-[0-9]{3,}$/.test(data.reservation_number)||!data.reservation_number.startsWith("MBG02-"+parsed.payload.cityCode+"-"))return reply({success:false,code:"UPSTREAM_ERROR"},502)
