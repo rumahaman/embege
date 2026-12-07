@@ -135,9 +135,9 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
         cache:"no-store", signal:AbortSignal.timeout(demo?18000:45000)
       })
       const result = await response.json()
-      if (!response.ok || result.success !== true || (demo?result.test_only!==true:result.test_only===true) || typeof result.reservation_number !== "string" || !(new RegExp(demo?"^MBG02TEST-"+code+"-[0-9]{3,}$":"^MBG02-"+code+"-[0-9]{3,}$")).test(result.reservation_number)) {
+      if (!response.ok || result.success !== true || (demo?result.test_only!==true:result.test_only!==false) || typeof result.reservation_number !== "string" || !(new RegExp(demo?"^MBG02TEST-"+code+"-[0-9]{3,}$":"^MBG02-"+code+"-[0-9]{3,}$")).test(result.reservation_number)) {
         const errors: Record<string,string> = { DEMO_LIMIT:"Batas pengujian kota ini tercapai.", RATE_LIMIT:"Terlalu banyak percobaan di kota ini. Coba lagi dalam satu menit.", RESERVATION_CLOSED:"Registrasi kota ini belum dibuka atau telah ditutup.", INVALID_INPUT:"Pilihan kota atau persetujuan belum valid.", IDEMPOTENCY_CONFLICT:"Permintaan bertentangan. Pilih kota ulang." }
-        if(!demo&&response.status>=500)setRetryLocked(true)
+        if(!demo&&(response.status>=500||response.ok))setRetryLocked(true)
         setSubmitError(errors[result.code] || (demo?"Layanan belum tersedia. Coba lagi; nomor permintaan tetap sama.":result.code==="CHALLENGE_DENIED"?"Verifikasi keamanan tidak valid. Silakan ulangi.":"Reservasi belum dapat dikonfirmasi. Coba lagi dengan isian yang sama."))
         return
       }
