@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SITE_ORIGIN,SITE_HOST,canonicalUrl,indexableHost,seoEnabled,cities,cityBySlug,cityTitle,cityDescription,cityPath,sitemapUrls,siteSchema,breadcrumbSchema,safeJsonLd,cityMapSearch,musicEventSchema,approvedEventDetails } from "../../lib/mbg02-seo.mjs";
+import { SITE_ORIGIN,SITE_HOST,canonicalUrl,indexableHost,seoEnabled,cities,cityBySlug,cityTitle,cityDescription,cityPath,sitemapUrls,siteSchema,breadcrumbSchema,safeJsonLd,cityMapSearch,musicEventSchema,approvedEventDetails,publicEventFallbacks } from "../../lib/mbg02-seo.mjs";
 import { releaseTarget,validChallenge } from "../../lib/mbg02-release-contract.mjs";
 const live={VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",MBG_PRODUCTION_SEO_ENABLED:"true"};
 const source=(path)=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
@@ -68,3 +68,10 @@ test("archive is discoverable and event schema is gated by approved visible deta
  assert.match(source("app/periode-02/[city]/page.tsx"),/live&&event&&<script/);
  assert.match(source("app/periode-02/[city]/page.tsx"),/event\.startDate/);
 });
+
+ test("SEO city pages, homepage and closed API share one public schedule",()=>{
+ const rows=publicEventFallbacks();assert.equal(rows.length,6);
+ for(const row of rows){const c=cities.find(x=>x.code===row.city_code);assert.equal(row.city_name,c.name);assert.equal(row.event_date,c.date);assert.equal(row.venue_name,c.venue);assert.equal(row.registration_status,"CLOSED");}
+ assert.match(source("app/api/mbg02-events/route.ts"),/publicEventFallbacks\(\)/);
+ assert.match(source("components/mbg/period02-home.tsx"),/publicEventFallbacks\(\)/);
+ });
