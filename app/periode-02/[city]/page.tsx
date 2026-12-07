@@ -31,15 +31,15 @@ export default async function CityPage({params}:Props){
  <h2 style={{fontSize:24,fontWeight:700}}>Informasi pertunjukan</h2>
  <p><strong>Tanggal:</strong> {city.day}{!city.confirmed?" (tentatif)":""}</p>
  <p><strong>Venue:</strong> {city.venue||"Belum dikonfirmasi"}</p>
- {address&&<><p><strong>Alamat:</strong> {address}</p>{!event&&<p style={{fontSize:12}}>Referensi alamat: <a href={city.addressSource} target="_blank" rel="noopener noreferrer" className="m02-text-link">Sumber lokasi</a>. Pin dan detail acara mengikuti konfirmasi penyelenggara.</p>}<a className="m02-text-link" href={map} target="_blank" rel="noopener noreferrer">Cari venue di Google Maps ↗</a></>}
+ {address&&<><p><strong>Alamat:</strong> {address}</p>{!event&&<p style={{fontSize:12}}>Referensi alamat: <a href={city.addressSource} target="_blank" rel="noopener noreferrer" className="m02-text-link">Sumber lokasi</a>. Pin dan detail acara mengikuti konfirmasi penyelenggara.</p>}<a className="m02-text-link" href={map} data-mbg-event="mbg_maps_click" data-mbg-value={city.code} target="_blank" rel="noopener noreferrer">Cari venue di Google Maps ↗</a></>}
  {event&&<p><strong>Jam pertunjukan:</strong> {new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(event.startDate))} WIB</p>}
  <p>{city.confirmed?"Jam pertunjukan dan informasi terbaru dapat diperiksa di halaman lokasi acara.":"Rencana pertunjukan masih tentatif. Tunggu pengumuman resmi penyelenggara."}</p>
  {city.code==="SBY"&&external.external&&<p>Reservasi dikelola pihak venue. {external.url?"Gunakan tautan resmi di bawah.":"Tautan resmi menyusul."}</p>}
- {city.code==="SBY"&&external.external&&external.url&&<a className="m02-btn" href={external.url} target="_blank" rel="noopener noreferrer">Reservasi melalui venue ↗</a>}
+ {city.code==="SBY"&&external.external&&external.url&&<a className="m02-btn" href={external.url} data-mbg-event="mbg_external_reservation_click" data-mbg-value="SBY" target="_blank" rel="noopener noreferrer">Reservasi melalui venue ↗</a>}
  <Link className="m02-btn" href={"/?city="+city.slug+"#lokasi-acara"}>Lihat lokasi dan status reservasi {city.name} →</Link>
  </section>
  <section style={{display:"grid",gap:8}}><h2 style={{fontSize:24,fontWeight:700}}>$etor $ajak</h2><p>Untuk mengikuti pertunjukan, bawa satu sajak: puisi, kritik, kutipan buku, atau kalimat favorit. Ketentuan dan status reservasi mengikuti informasi resmi penyelenggara.</p></section>
  <section style={{display:"grid",gap:8}}><h2 style={{fontSize:24,fontWeight:700}}>Kota lainnya</h2>{cities.filter(c=>c.slug!==city.slug).map(c=><Link className="m02-text-link" key={c.slug} href={cityPath(c.slug)}>{c.name}{c.confirmed?"":" (tentatif)"}</Link>)}</section>
- <a className="m02-text-link" href="https://www.instagram.com/badan.gigs.nasional/" target="_blank" rel="noopener noreferrer">Instagram Badan Gigs Nasional</a>
+ <a className="m02-text-link" href="https://www.instagram.com/badan.gigs.nasional/" data-mbg-event="mbg_social_click" data-mbg-value="instagram" target="_blank" rel="noopener noreferrer">Instagram Badan Gigs Nasional</a>
  </article></main>
 }
