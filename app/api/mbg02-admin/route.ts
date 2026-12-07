@@ -11,9 +11,9 @@ const cookieOptions={httpOnly:true,secure:true,sameSite:"strict" as const,path}
 function reply(body:unknown,status=200){return NextResponse.json(body,{status,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff"}})}
 function clear(r:NextResponse){r.cookies.set(cookie,"",{...cookieOptions,maxAge:0});return r}
 async function forward(req:NextRequest,b?:Record<string,unknown>){
- if(process.env.VERCEL_ENV!=="production"||process.env.VERCEL_GIT_COMMIT_REF!=="main"||process.env.MBG_PRODUCTION_ADMIN_ENABLED!=="true"||!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||url===stagingUrl)return reply({success:false,code:"STAGING_DISABLED"},503)
+ if(process.env.VERCEL_ENV!=="production"||process.env.VERCEL_GIT_COMMIT_REF!=="main"||process.env.MBG_PRODUCTION_ADMIN_ENABLED!=="true"||!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||url===stagingUrl)return reply({success:false,code:"RELEASE_DISABLED"},503)
  const workload=req.headers.get("x-vercel-oidc-token"),key=process.env.MBG_PRODUCTION_PUBLISHABLE_KEY
- if(!workload||!key?.startsWith("sb_publishable_"))return reply({success:false,code:"STAGING_CONFIG"},503)
+ if(!workload||!key?.startsWith("sb_publishable_"))return reply({success:false,code:"RELEASE_CONFIG"},503)
  const token=req.cookies.get(cookie)?.value||""
  if(b?.action!=="login"&&!token)return reply({success:false,code:"SESSION_EXPIRED"},401)
  try{
