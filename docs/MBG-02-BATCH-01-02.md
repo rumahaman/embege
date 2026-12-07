@@ -1,0 +1,8 @@
+# Batch 01–02 — staging only
+
+- Client-side synthetic input validation; optional Instagram/email; form inputs never transmitted. Server still stores fixed Peserta Demo and null email/IG. No real PII, no real tickets.
+- GET ?events=1 reads only selected Event Master fields of MBG-002 and demo availability of MBG-002-TEST via existing OIDC-authenticated Edge Function (v2). UI fails closed for demo submissions if metadata cannot be loaded. Real status is informational only; no real API enabled.
+- POST validates origin, JSON, bounded body (1024 bytes), UUID, known city, and both consents at Vercel. Edge receives original synthetic contract. Identity agreement is not yet stored as a DB field. Existing transactional RPC reuses request ID; retries across city selection in current tab; reload persistence not implemented. SQL rate guard 6 new writes per city per minute plus existing 20 demo writes cap, never real quota. Replays work after close/cap. No IP-based production abuse protection implemented.
+- Real MBG-002 remains CLOSED with sequence zero; proxy still blocks legacy and production routes. No worker activation, no production secrets, no main merge.
+- Validation tests: node --experimental-strip-types --test tests/mbg02/validation.test.mjs (Node 22+). Eight cases executed in JS during authoring; Vercel build separate. SQL rollback verifies 6 new writes, 7th denied, replay same code, closed denial, closed replay, outbox uniqueness, rollback, real edition unchanged. Browser interactive POST remains manual.
+- Actual participant storage, persisted identity consent/privacy policy, production rate limiting and anti-bot, separate credentials, and public go-live approval remain release gates. Do not promote this branch as-is.

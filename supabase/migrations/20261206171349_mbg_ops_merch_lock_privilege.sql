@@ -1,0 +1,1 @@
+grant update on public.mbg_ops_merch to service_role;
