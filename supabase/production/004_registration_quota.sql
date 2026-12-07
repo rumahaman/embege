@@ -1,5 +1,5 @@
--- MBG-002 isolated production only. Additive capacity guard; all city quotas initially NULL.
--- Does not open any city, activate release, change legacy/staging rows, or assign assumed quotas.
+-- MBG-002 isolated production only. Additive capacity guard; six MBG-002 city quotas seeded to organizer-approved 500.
+-- Does not open any city, activate release, change legacy/staging rows, or assign unapproved quotas.
 alter table public.events add column quota integer check(quota between 1 and 10000);
 alter table public.events add constraint mbg02_open_requires_capacity check(edition_id<>'MBG-002' or registration_status<>'OPEN' or (quota is not null and nullif(btrim(venue_name),'') is not null));
 create index mbg02_registered_event_idx on public.registrations(event_id) where status='REGISTERED';
@@ -100,3 +100,13 @@ begin
 end $$;
 revoke all on function mbg_release_private.admin_desk(text,uuid,uuid,text,timestamptz,text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function mbg_release_private.admin_desk(text,uuid,uuid,text,timestamptz,text,jsonb) to service_role;
+
+-- Organizer decision 2026-12-07: internal safety limit, never advertised on public pages.
+do $$
+declare n integer;
+begin
+ if not exists(select 1 from public.mbg_release_config where singleton and environment='STAGING' and not registration_enabled and not admin_enabled and not staff_enabled and not ots_enabled and not email_worker_enabled and not sheets_worker_enabled) then raise exception 'QUOTA_SEED_REQUIRES_INACTIVE';end if;
+ update public.events set quota=500 where edition_id='MBG-002' and city_code in ('DMK','MDN','SBY','TSK','SKB','BGR') and registration_status='CLOSED';
+ get diagnostics n=row_count;
+ if n<>6 then raise exception 'QUOTA_SEED_EXPECT_SIX_CLOSED_CITIES';end if;
+end $$;
