@@ -35,6 +35,6 @@ export async function POST(req:NextRequest){
    return reply({success:false,code},upstream.ok?502:upstream.status)
   }
   if(typeof data.reservation_number!=="string"||!/^MBG02-(DMK|MDN|SBY|TSK|SKB|BGR)-[0-9]{3,}$/.test(data.reservation_number)||!data.reservation_number.startsWith("MBG02-"+parsed.payload.cityCode+"-"))return reply({success:false,code:"UPSTREAM_ERROR"},502)
-  return reply({success:true,reservation_number:data.reservation_number,replayed:data.replayed===true},data.replayed?200:201)
+  return reply({success:true,test_only:false,reservation_number:data.reservation_number,replayed:data.replayed===true},data.replayed?200:201)
  }catch{return reply({success:false,code:"BACKEND_UNAVAILABLE"},503)}
 }
