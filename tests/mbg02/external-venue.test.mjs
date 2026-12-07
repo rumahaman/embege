@@ -18,6 +18,6 @@ test("venue handoff bypasses internal form only for Surabaya",()=>{
  const api=readFileSync(new URL("../../app/api/mbg02-registration/route.ts",import.meta.url),"utf8");
  assert.ok(ui.includes('e.code==="SBY"&&surabayaExternal.external'));
  assert.ok(ui.includes("!isExternal(e)&&"));
- assert.ok(ui.includes('href={surabayaExternal.url} target="_blank" rel="noopener noreferrer"'));
+ assert.match(ui,/<a[^>]*href=\{surabayaExternal\.url\}[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
  assert.ok(api.includes('parsed.payload.cityCode==="SBY"&&surabayaExternalConfig(process.env).external'));
 });
