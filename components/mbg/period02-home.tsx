@@ -3,7 +3,9 @@
 import Image from "next/image"
 import Link from "next/link"
 import { cityByCode, cityPath, publicEventFallbacks } from "@/lib/mbg02-seo.mjs"
-import { Turnstile } from "@/components/mbg/turnstile"
+import dynamic from "next/dynamic"
+import { trackMbg } from "@/components/mbg/public-analytics"
+const Turnstile = dynamic(()=>import("@/components/mbg/turnstile").then(m=>m.Turnstile),{ssr:false,loading:()=> <p role="status">Memuat verifikasi keamanan…</p>})
 import { validate, type ReservationFields, type ReservationErrors } from "@/lib/mbg02-validation"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
@@ -58,6 +60,9 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
   }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload,demo])
   const [selectedEventIndex, setSelectedEventIndex] = useState(()=>Math.max(0,fallbackEvents.findIndex(e=>e.code===initialCity)))
   const selectedEvent = events[selectedEventIndex]
+  const interest = useRef(false)
+  const seenVenues = useRef(new Set<string>())
+  useEffect(()=>{if(demo||!interest.current)return;const code=selectedEvent.code;const id=window.setTimeout(()=>{if(!seenVenues.current.has(code)){if(trackMbg("mbg_venue_view",code))seenVenues.current.add(code)}},800);return()=>clearTimeout(id)},[selectedEvent.code,demo])
   const [complete, setComplete] = useState(false)
   const [reservationNumber, setReservationNumber] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -85,6 +90,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
     if (submittingRef.current || masterState!=="ready" || !events.some(e => e.city === selected && mayReserve(e))) return
     setCaptcha("");setCaptchaReset(v=>v+1);setDialogOpen(true);setRetryLocked(false);setProofName("");setProofEmail(false)
     reservation.current?.querySelector('form')?.reset()
+    if(!demo)trackMbg("mbg_reservation_open",events.find(e=>e.city===selected)?.code||"")
     setCity(selected)
     setComplete(false)
     setReservationNumber("")
@@ -123,6 +129,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
     if(chosen&&isExternal(chosen)){setSubmitError("Reservasi Surabaya dikelola oleh venue.");return}
     const code = chosen?.code
     if(!code){setSubmitError("Kota tidak valid. Pilih venue ulang.");return}
+    if(!demo)trackMbg("mbg_reservation_submit",code)
     submittingRef.current = true
     setSubmitting(true)
     setSubmitError("")
@@ -142,6 +149,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
       setProofName(demo?"Peserta Demo":validated.values.name);setProofEmail(!demo&&!!validated.values.email);setRetryLocked(false)
       setReservationNumber(result.reservation_number)
       setComplete(true)
+      if(!demo&&result.replayed!==true)trackMbg("sign_up",code)
       setMasterReload(v=>v+1)
       pendingRequests.current.delete(city)
       setFields({name:"",instagram:"",whatsapp:"",email:""})
@@ -220,7 +228,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
             <div className="m02-explorer-label"><h3>Pilih kota pertunjukan</h3><span>{selectedEventIndex + 1} / {events.length}</span></div>
             <div className="m02-explorer-choices" role="group" aria-label="Pilih kota pertunjukan MBG 0.2">
               {events.map((e, i) => (
-                <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onPointerEnter={e => { if (e.pointerType === "mouse" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setSelectedEventIndex(i) }} onFocus={() => setSelectedEventIndex(i)} onClick={() => setSelectedEventIndex(i)}>
+                <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onPointerEnter={e => { if (e.pointerType === "mouse" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {interest.current=true;setSelectedEventIndex(i)} }} onFocus={() => {interest.current=true;setSelectedEventIndex(i)}} onClick={() => {interest.current=true;setSelectedEventIndex(i);if(!demo)trackMbg("mbg_city_select",e.code)}}>
                   <span>{e.date} Des · {eventDay(e)}</span>
                   <strong>{e.city}</strong>
                   {selectedEventIndex === i && <Check className="m02-explorer-check" size={16} aria-hidden="true"/>}
@@ -249,11 +257,11 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
                 </div>
                 <div className="m02-explorer-actions">
                   <div className="m02-event-status" role="status">{isExternal(selectedEvent)?(surabayaExternal.url?"Reservasi melalui pihak venue":"Tautan reservasi venue menyusul"):<>Registrasi publik: {masterState==="ready"?(selectedEvent.status==="OPEN"&&(demo||registrationEnabled)?"Terbuka":"Belum dibuka"):masterState==="loading"?"Memuat…":"Belum terverifikasi"}{demo&&<> · Internal: {masterState==="ready"?(selectedEvent.demoStatus==="OPEN"?"Terbuka":"Ditutup"):masterState==="loading"?"Memuat…":"Tidak tersedia"}</>}</>}</div>
-                  {isExternal(selectedEvent)?(surabayaExternal.url?<a className="m02-btn" href={surabayaExternal.url} target="_blank" rel="noopener noreferrer">Reservasi melalui venue <ArrowUpRight size={17} aria-hidden="true"/></a>:<button type="button" className="m02-btn" disabled>Tautan reservasi menyusul</button>):masterState==="ready"&&mayReserve(selectedEvent)?reserve(selectedEvent.city,"Reservasi "+selectedEvent.city+(demo?" (internal)":"")):<button type="button" className="m02-btn" disabled>{masterState==="loading"?"Memuat status…":demo?"Reservasi internal tidak tersedia":"Registrasi belum dibuka"}</button>}
+                  {isExternal(selectedEvent)?(surabayaExternal.url?<a className="m02-btn" href={surabayaExternal.url} data-mbg-event="mbg_external_reservation_click" data-mbg-value="SBY" target="_blank" rel="noopener noreferrer">Reservasi melalui venue <ArrowUpRight size={17} aria-hidden="true"/></a>:<button type="button" className="m02-btn" disabled>Tautan reservasi menyusul</button>):masterState==="ready"&&mayReserve(selectedEvent)?reserve(selectedEvent.city,"Reservasi "+selectedEvent.city+(demo?" (internal)":"")):<button type="button" className="m02-btn" disabled>{masterState==="loading"?"Memuat status…":demo?"Reservasi internal tidak tersedia":"Registrasi belum dibuka"}</button>}
                   {isExternal(selectedEvent)&&<p className="m02-location-pending">Reservasi Surabaya dikelola oleh pihak venue. {surabayaExternal.url?"Tautan dibuka di tab baru.":"Informasi akan diperbarui setelah tautan resmi tersedia."}</p>}
                    {masterState==="error"&&<button type="button" className="m02-text-link" onClick={()=>setMasterReload(v=>v+1)}>Muat ulang data venue</button>}
                   {cityByCode(selectedEvent.code)&&<Link className="m02-text-link" href={cityPath(cityByCode(selectedEvent.code)!.slug)}>Detail pertunjukan {selectedEvent.city} <ArrowUpRight size={14}/></Link>}
-                  {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} target="_blank" rel="noopener noreferrer">Lihat lokasi di Google Maps <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
+                  {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} data-mbg-event="mbg_maps_click" data-mbg-value={selectedEvent.code} target="_blank" rel="noopener noreferrer">Lihat lokasi di Google Maps <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
                 </div>
               </div>
             </article>
@@ -348,7 +356,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
         <section id="jejak-perjumpaan" className="m02-section m02-ink">
           <div className="m02-wrap">
             <div className="m02-archive-head"><div><p className="m02-eyebrow">Arsip Periode 01</p><h2>Jejak Perjumpaan<span>.</span></h2></div><p>Rumah Budaya Ratna, Malang<br/>18 Oktober 2026</p></div>
-            <div className="m02-gallery">{archive.map((a,i) => <button key={a.src} className={"m02-gallery-photo m02-gallery-"+i} onClick={() => openPhoto(i)} aria-label={"Perbesar foto: "+a.alt}><Art file={a.src} alt={a.alt} width={a.w} height={a.h}/></button>)}</div>
+            <div className="m02-gallery">{archive.map((a,i) => <button key={a.src} className={"m02-gallery-photo m02-gallery-"+i} data-mbg-event="mbg_gallery_view" data-mbg-value="archive" onClick={() => openPhoto(i)} aria-label={"Perbesar foto: "+a.alt}><Art file={a.src} alt={a.alt} width={a.w} height={a.h}/></button>)}</div>
             <p className="m02-archive-caption">Dokumentasi MBG 0.1 · Malang. Arsip kota lain akan ditambahkan setelah materi tersedia.</p><Link href="/arsip/periode-01" className="m02-text-link" style={{color:"inherit"}}>Lihat arsip periode 01 <ArrowUpRight size={14}/></Link>
           </div>
         </section>
@@ -357,8 +365,8 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
           <div className="m02-wrap">
             <p className="m02-eyebrow">Merchandise / Periode 02</p><h2>Buah tangan perjalanan<span>.</span></h2>
             <div className="m02-merch-grid">
-              <article className="m02-product"><Art file="tshirt.webp" alt="Kaos MBG hitam tampak depan dan belakang" width={1000} height={491}/><div><h3>Kaos MBG 0.2</h3><p className="m02-price">Rp185.000</p><p className="m02-muted">Ukuran dan stok dikonfirmasi melalui DM.</p><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link">Tanya ketersediaan <ArrowUpRight size={16}/></a></div></article>
-              <article className="m02-product"><div className="m02-zine"><BookOpen size={36}/><b>ZINE</b><small>PERIODE 02</small></div><div><h3>Zine</h3><p className="m02-muted">Detail dan visual produk menyusul.</p><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link">Tanya informasi <ArrowUpRight size={16}/></a></div></article>
+              <article className="m02-product"><Art file="tshirt.webp" alt="Kaos MBG hitam tampak depan dan belakang" width={1000} height={491}/><div><h3>Kaos MBG 0.2</h3><p className="m02-price">Rp185.000</p><p className="m02-muted">Ukuran dan stok dikonfirmasi melalui DM.</p><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link" data-mbg-event="mbg_merch_click" data-mbg-value="tshirt">Tanya ketersediaan <ArrowUpRight size={16}/></a></div></article>
+              <article className="m02-product"><div className="m02-zine"><BookOpen size={36}/><b>ZINE</b><small>PERIODE 02</small></div><div><h3>Zine</h3><p className="m02-muted">Detail dan visual produk menyusul.</p><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link" data-mbg-event="mbg_merch_click" data-mbg-value="zine">Tanya informasi <ArrowUpRight size={16}/></a></div></article>
             </div>
           </div>
         </section>
@@ -367,7 +375,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
         {/* A: Refined Original */}
         <section id="ikuti-perjalanan" className="m02-section m02-surface m02-compact">
           <div className="m02-wrap"><h2>Ikuti Perjalanan<span>.</span></h2><p className="m02-copy">Ikuti kabar, musik, dan cerita dari perjalanan Manggung Bergizi Gratis.</p>
-            <div className="m02-socials">{socials.map(s => <a href={s.href} key={s.name} target="_blank" rel="noopener noreferrer"><span className="m02-social-icon"><Image src={"/icons/"+s.icon+".svg"} alt="" width={24} height={24}/></span><span><b>{s.name}</b><small>{s.handle}</small></span><ArrowRight size={18}/></a>)}</div>
+            <div className="m02-socials">{socials.map(s => <a data-mbg-event="mbg_social_click" data-mbg-value={s.icon} href={s.href} key={s.name} target="_blank" rel="noopener noreferrer"><span className="m02-social-icon"><Image src={"/icons/"+s.icon+".svg"} alt="" width={24} height={24}/></span><span><b>{s.name}</b><small>{s.handle}</small></span><ArrowRight size={18}/></a>)}</div>
           </div>
         </section>
       </main>
