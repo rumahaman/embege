@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import {parseOps} from "@/lib/mbg02-ops-contract.mjs"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 export const maxDuration=60
@@ -23,10 +24,11 @@ async function forward(req:NextRequest,b?:Record<string,unknown>){
   })
   const data=await response.json()
   if(!response.ok||data?.success!==true||data?.test_only!==false){
-   const code=["RELEASE_DISABLED","LOGIN_DENIED","RATE_LIMIT","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","WRONG_PROJECT","CONFIG"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
+   const code=["RELEASE_DISABLED","LOGIN_DENIED","RATE_LIMIT","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","WRONG_PROJECT","CONFIG"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
    const r=reply({success:false,code},response.ok?502:response.status)
    return code==="SESSION_EXPIRED"||code==="ADMIN_FORBIDDEN"||code==="LOGIN_DENIED"?clear(r):r
   }
+  if(b?.action==="ops"){if(data.ops?.test_only!==false)return reply({success:false,code:"UPSTREAM_ERROR"},502);return reply({success:true,test_only:false,ops:data.ops})}
   if(b?.action==="logout")return clear(reply({success:true,test_only:false,logged_out:true}))
   if(!Array.isArray(data.events)||data.events.length!==6||!Array.isArray(data.participants)||!Array.isArray(data.audit)||typeof data.admin_name!=="string"||typeof data.expires_at!=="string")return reply({success:false,code:"UPSTREAM_ERROR"},502)
   const r=reply({success:true,test_only:false,admin_name:data.admin_name,expires_at:data.expires_at,events:data.events,participants:data.participants,participant_total:data.participant_total,staff:data.staff,audit:data.audit})
@@ -51,6 +53,8 @@ export async function POST(req:NextRequest){
    if(Object.keys(b).some(k=>!["action","email","password"].includes(k))||typeof b.email!=="string"||b.email.length>254||typeof b.password!=="string"||b.password.length<1||b.password.length>256)return reply({success:false,code:"INVALID_INPUT"},400)
   }else if(b.action==="logout"){
    if(Object.keys(b).length!==1)return reply({success:false,code:"INVALID_INPUT"},400)
+  }else if(b.action==="ops"){
+   if(!parseOps(b)||!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save"].includes(b.data.operation))return reply({success:false,code:"INVALID_INPUT"},400)
   }else if(["save_event","staff_active"].includes(b.action)){
    if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))return reply({success:false,code:"INVALID_INPUT"},400)
   }else return reply({success:false,code:"INVALID_INPUT"},400)
