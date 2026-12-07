@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
+import { cityByCode, cityPath, publicEventFallbacks } from "@/lib/mbg02-seo.mjs"
 import { Turnstile } from "@/components/mbg/turnstile"
 import { validate, type ReservationFields, type ReservationErrors } from "@/lib/mbg02-validation"
 import { useEffect, useRef, useState } from "react"
@@ -10,14 +10,7 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpe
 
 const ASSET = "/brand/mbg-02/"
 type EventInfo = { code:string; city:string; date:number; dateIso:string; venue:string; address:string; mapsUrl:string; startLabel:string; status:"OPEN"|"CLOSED"|"UNKNOWN"; demoStatus:"OPEN"|"CLOSED"|"UNKNOWN" }
-const fallbackEvents: EventInfo[] = [
-  { code:"DMK", city:"Demak", date:14, dateIso:"2026-12-14", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-  { code:"MDN", city:"Madiun", date:15, dateIso:"2026-12-15", venue:"", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-  { code:"SBY", city:"Surabaya", date:16, dateIso:"2026-12-16", venue:"LSTARI Food & Common House", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-  { code:"TSK", city:"Tasikmalaya", date:17, dateIso:"2026-12-17", venue:"Veloce Garage", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-  { code:"SKB", city:"Sukabumi", date:18, dateIso:"2026-12-18", venue:"Literastreet Coffee", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-  { code:"BGR", city:"Bogor", date:19, dateIso:"2026-12-19", venue:"Creofil Social Hub", address:"", mapsUrl:"", startLabel:"", status:"UNKNOWN", demoStatus:"UNKNOWN" },
-]
+const fallbackEvents: EventInfo[] = publicEventFallbacks().map(c=>({code:c.city_code,city:c.city_name,date:Number(c.event_date.slice(-2)),dateIso:c.event_date,venue:c.venue_name,address:"",mapsUrl:"",startLabel:"",status:"UNKNOWN",demoStatus:"UNKNOWN"}))
 function eventDay(e:EventInfo) { return new Intl.DateTimeFormat("id-ID",{weekday:"long",timeZone:"Asia/Jakarta"}).format(new Date(e.dateIso+"T00:00:00Z")) }
 function eventDate(e:EventInfo) { return new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"}).format(new Date(e.dateIso+"T00:00:00Z")) }
 function safeMaps(value:unknown) { if(typeof value!=="string") return "";try{const u=new URL(value);return u.protocol==="https:"&&["maps.google.com","www.google.com","maps.app.goo.gl","goo.gl","google.com"].includes(u.hostname)&&!u.username&&!u.password?u.href:""}catch{return ""} }
