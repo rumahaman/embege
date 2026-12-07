@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server"
 import {releaseTarget} from "@/lib/mbg02-release-contract.mjs"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
-const cities=[["DMK","Demak",14,""],["MDN","Madiun",15,""],["SBY","Surabaya",16,"LSTARI Food & Common House"],["TSK","Tasikmalaya",17,"Veloce Garage (tentatif)"],["SKB","Sukabumi",18,"Literastreet Coffee"],["BGR","Bogor",19,"Creofil Social Hub"]] as const
+const cities=[["DMK","Demak",14,""],["MDN","Madiun",15,""],["SBY","Surabaya",16,"LSTARI Food & Common House"],["TSK","Tasikmalaya",17,"Veloce Garage"],["SKB","Sukabumi",18,"Literastreet Coffee"],["BGR","Bogor",19,"Creofil Social Hub"]] as const
 function reply(b:unknown,status=200){return NextResponse.json(b,{status,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}})}
 export async function GET(req:NextRequest){
  if(process.env.VERCEL_ENV!=="production"||process.env.VERCEL_GIT_COMMIT_REF!=="main")return reply({success:false,code:"RELEASE_DISABLED"},503)
