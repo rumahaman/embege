@@ -1,3 +1,4 @@
+import {SITE_ORIGIN} from "@/lib/mbg02-seo.mjs"
 import { NextRequest, NextResponse } from "next/server"
 import {parseRegistration} from "@/lib/mbg02-release-contract.mjs"
 export const runtime = "nodejs"
@@ -59,7 +60,7 @@ export async function GET(req:NextRequest){
   return forward(req)
 }
 export async function POST(req:NextRequest){
-  if(req.headers.get("origin")!=="https://manggungbergizigratis.id"||req.nextUrl.origin!=="https://manggungbergizigratis.id")return result({success:false,code:"ORIGIN_DENIED"},403)
+  if(req.headers.get("origin")!==SITE_ORIGIN||req.nextUrl.origin!==SITE_ORIGIN)return result({success:false,code:"ORIGIN_DENIED"},403)
   if(!req.headers.get("content-type")?.startsWith("application/json"))return result({success:false,code:"INVALID_INPUT"},415)
   try{
     if(!req.body)return result({success:false,code:"INVALID_INPUT"},400)
