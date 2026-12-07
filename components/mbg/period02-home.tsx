@@ -2,7 +2,8 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { cityByCode, cityPath, publicEventFallbacks } from "@/lib/mbg02-seo.mjs"
+import { cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
+import {fallbackEvents,eventDay,eventDate,parseEventMaster,type EventInfo} from "@/lib/mbg02-event-master"
 import dynamic from "next/dynamic"
 import { trackMbg } from "@/components/mbg/public-analytics"
 import { RotatingFooterWord } from "@/components/mbg/rotating-footer-word"
@@ -12,14 +13,6 @@ import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
 
 const ASSET = "/brand/mbg-02/"
-type EventInfo = { code:string; city:string; date:number; dateIso:string; venue:string; address:string; mapsUrl:string; startLabel:string; status:"OPEN"|"CLOSED"|"UNKNOWN"; demoStatus:"OPEN"|"CLOSED"|"UNKNOWN" }
-const fallbackEvents: EventInfo[] = publicEventFallbacks().map(c=>({code:c.city_code,city:c.city_name,date:Number(c.event_date.slice(-2)),dateIso:c.event_date,venue:c.venue_name,address:"",mapsUrl:"",startLabel:"",status:"UNKNOWN",demoStatus:"UNKNOWN"}))
-const dayFormat=new Intl.DateTimeFormat("id-ID",{weekday:"long",timeZone:"Asia/Jakarta"})
-const dateFormat=new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"})
-const timeFormat=new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"})
-function eventDay(e:EventInfo) { return dayFormat.format(new Date(e.dateIso+"T00:00:00Z")) }
-function eventDate(e:EventInfo) { return dateFormat.format(new Date(e.dateIso+"T00:00:00Z")) }
-function safeMaps(value:unknown) { if(typeof value!=="string") return "";try{const u=new URL(value);return u.protocol==="https:"&&["maps.google.com","www.google.com","maps.app.goo.gl","goo.gl","google.com"].includes(u.hostname)&&!u.username&&!u.password?u.href:""}catch{return ""} }
 const links = [
   ["#lokasi-acara", "Lokasi Acara"], ["#tentang-acara", "Tentang Acara"],
   ["#setor-sajak", "$etor $ajak"], ["#kontak", "Kontak"],
@@ -55,12 +48,19 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
   const [events,setEvents] = useState<EventInfo[]>(fallbackEvents)
   const [masterState,setMasterState] = useState<"loading"|"ready"|"error">("loading")
   const [masterReload,setMasterReload] = useState(0)
-  useEffect(()=>{const controller=new AbortController();setMasterState("loading");void (async()=>{try{
+  useEffect(()=>{const controller=new AbortController();setMasterState(prev=>prev==="ready"?"ready":"loading");void (async()=>{try{
     const response=await fetch(demo?"/api/mbg02-preview/registration?events=1":"/api/mbg02-events",{cache:"no-store",signal:controller.signal});const data=await response.json();
-    if(!response.ok||data.success!==true||(demo?data.test_only!==true:data.test_only!==false)||!Array.isArray(data.events)||data.events.length!==6)throw new Error("master");
-    const next=fallbackEvents.map(f=>{const r=data.events.find((x:Record<string,unknown>)=>x.city_code===f.code);if(!r||typeof r.city_name!=="string"||typeof r.event_date!=="string"||!/^2026-12-\d{2}$/.test(r.event_date)||!Number.isFinite(Date.parse(r.event_date))||!["OPEN","CLOSED"].includes(r.registration_status)||(demo&&!["OPEN","CLOSED"].includes(r.demo_status)))throw new Error("master");return {...f,city:r.city_name,date:Number(r.event_date.slice(-2)),dateIso:r.event_date,venue:typeof r.venue_name==="string"&&r.venue_name.trim()&&!(f.code==="TSK"&&r.venue_name==="Veloce Garage (tentatif)")?r.venue_name:f.venue,address:typeof r.venue_address==="string"?r.venue_address:"",mapsUrl:safeMaps(r.maps_url),startLabel:typeof r.starts_at==="string"&&Number.isFinite(Date.parse(r.starts_at))?timeFormat.format(new Date(r.starts_at))+" WIB":"",status:r.registration_status,demoStatus:demo?r.demo_status:"UNKNOWN"} as EventInfo});
+    if(!response.ok)throw new Error("master")
+    const next=parseEventMaster(data,demo)
     if(!controller.signal.aborted){setEvents(next);setMasterState("ready")}
   }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload,demo])
+  useEffect(()=>{
+    if(dialogOpen)return
+    const refresh=()=>{if(!document.hidden)setMasterReload(v=>v+1)}
+    const timer=window.setInterval(refresh,60000)
+    document.addEventListener("visibilitychange",refresh)
+    return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}
+  },[dialogOpen])
   const [selectedEventIndex, setSelectedEventIndex] = useState(()=>Math.max(0,fallbackEvents.findIndex(e=>e.code===initialCity)))
   const selectedEvent = events[selectedEventIndex]
   const interest = useRef(false)
