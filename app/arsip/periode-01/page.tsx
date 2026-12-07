@@ -3,7 +3,7 @@ import Link from "next/link"
 import { publicSeo } from "@/app/seo-metadata"
 import { venues } from "@/lib/venues"
 export const dynamic="force-dynamic"
-export async function generateMetadata(){return publicSeo("Arsip MBG 0.1 — Aldy Amis | Oktober 2026","Jejak Manggung Bergizi Gratis periode pertama, 15–18 Oktober 2026 di Tangerang, Cirebon, Yogyakarta dan Malang. Arsip Badan Gigs Nasional.","/arsip/periode-01",true,"/brand/mbg-02/rbr-wide.webp")}
+export async function generateMetadata(){return publicSeo("Arsip MBG 0.1 — Aldy Amis | Oktober 2026","Jejak Manggung Bergizi Gratis periode pertama, 15–18 Oktober 2026 di Tangerang, Cirebon, Yogyakarta dan Malang. Arsip Badan Gigs Nasional.","/arsip/periode-01",true,"/brand/mbg-02/rbr-wide.webp",{width:1400,height:933})}
 export default function ArchivePage(){return <main className="m02" style={{minHeight:"100vh",padding:"32px 20px",background:"#F5E8CE",color:"#282D80"}}><article style={{maxWidth:880,margin:"auto",display:"grid",gap:24}}>
  <Link href="/" className="m02-text-link">← Manggung Bergizi Gratis</Link>
  <p className="m02-eyebrow">BADAN GIGS NASIONAL / ARSIP</p>
