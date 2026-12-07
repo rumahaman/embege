@@ -356,7 +356,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
           <div className="m02-wrap">
             <div className="m02-archive-head"><div><p className="m02-eyebrow">Arsip Periode 01</p><h2>Jejak Perjumpaan<span>.</span></h2></div><p>Rumah Budaya Ratna, Malang<br/>18 Oktober 2026</p></div>
             <div className="m02-gallery">{archive.map((a,i) => <button key={a.src} className={"m02-gallery-photo m02-gallery-"+i} onClick={() => openPhoto(i)} aria-label={"Perbesar foto: "+a.alt}><Art file={a.src} alt={a.alt} width={a.w} height={a.h}/></button>)}</div>
-            <p className="m02-archive-caption">Dokumentasi MBG 0.1 · Malang. Arsip kota lain akan ditambahkan setelah materi tersedia.</p>
+            <p className="m02-archive-caption">Dokumentasi MBG 0.1 · Malang. Arsip kota lain akan ditambahkan setelah materi tersedia.</p><Link href="/arsip/periode-01" className="m02-text-link" style={{color:"inherit"}}>Lihat arsip periode 01 <ArrowUpRight size={14}/></Link>
           </div>
         </section>
         {/* C: Compact & Modular */}
