@@ -82,7 +82,7 @@ Deno.serve(async (req)=>{
   }
   const response=await fetch(PROJECT_URL+"/rest/v1/rpc/"+rpc,{method:"POST",headers:adminHeaders(),body:JSON.stringify(args),redirect:"error",signal:AbortSignal.timeout(12000)});
   const data=await response.json();
-  if(!response.ok){const code=["RELEASE_DISABLED","INVALID_INPUT","RATE_LIMIT","EVENT_NOT_FOUND","RESERVATION_CLOSED","IDEMPOTENCY_CONFLICT"].includes(data?.message)?data.message:"DATABASE_ERROR";return reply({success:false,code},code==="RELEASE_DISABLED"?503:code==="RATE_LIMIT"?429:code==="INVALID_INPUT"?400:code==="DATABASE_ERROR"?502:409);}
+  if(!response.ok){const code=["RELEASE_DISABLED","INVALID_INPUT","RATE_LIMIT","EVENT_NOT_FOUND","RESERVATION_CLOSED","QUOTA_FULL","QUOTA_NOT_SET","IDEMPOTENCY_CONFLICT"].includes(data?.message)?data.message:"DATABASE_ERROR";return reply({success:false,code},code==="RELEASE_DISABLED"?503:code==="RATE_LIMIT"?429:code==="INVALID_INPUT"?400:code==="DATABASE_ERROR"?502:409);}
   if(isStaging){if(data?.test_only!==true||data?.rolled_back!==true)return reply({success:false,code:"DATABASE_ERROR"},502);return reply({success:true,...data});}
   if(typeof data?.reservation_number!=="string"||!/^MBG02-(DMK|MDN|SBY|TSK|SKB|BGR)-[0-9]{3,}$/.test(data.reservation_number))return reply({success:false,code:"DATABASE_ERROR"},502);
   return reply({success:true,reservation_number:data.reservation_number,replayed:data.replayed===true},data.replayed?200:201);
