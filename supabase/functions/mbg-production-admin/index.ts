@@ -65,7 +65,7 @@ async function adminRpc(uid:string,sid:string,kind:string,exp:number,b:Json={}){
  });
  if(!r.ok){
   const code=r.value?.message;
-  if(["RELEASE_DISABLED","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT"].includes(code))throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="ADMIN_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="STALE_EVENT"||code==="REAL_EDITION_LOCKED"?409:400);
+  if(["RELEASE_DISABLED","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","QUOTA_NOT_SET","QUOTA_BELOW_REGISTERED","VENUE_NOT_SET","STAFF_NOT_FOUND","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT"].includes(code))throw new Failure(code,code==="RELEASE_DISABLED"?503:code==="ADMIN_FORBIDDEN"?403:code==="SESSION_EXPIRED"?401:code==="STALE_EVENT"||code==="REAL_EDITION_LOCKED"?409:400);
   throw new Failure("DATABASE_ERROR",502);
  }
  if(r.value?.test_only!==false)throw new Failure("DATABASE_ERROR",502);
