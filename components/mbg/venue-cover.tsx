@@ -6,7 +6,7 @@ import { useState } from "react"
 // Add only verified, organizer-authorized venue photos stored in public/brand/mbg-02/venues.
 // Key by city code and match venue name to avoid displaying the wrong venue after a schedule change.
 const photos: Record<string, { venue: string; src: string; credit?: string; source?: string; description?: string }> = {
-  DMK: { venue: "Ababil Bergerak", src: "/brand/mbg-02/venues/demak-ababil-bergerak.webp" },
+  DMK: { venue: "Ababil", src: "/brand/mbg-02/venues/demak-ababil-bergerak.webp" },
   MDN: { venue: "Warung Garasi Cozy Space", src: "/brand/mbg-02/venues/madiun-warung-garasi.webp" },
   TSK: { venue: "Veloce Garage", src: "/brand/mbg-02/venues/tasikmalaya-veloce.webp", description: "Interior Veloce Garage" },
   SBY: { venue: "Lstari Food & Common House", src: "/brand/mbg-02/venues/surabaya-lstari.webp", description: "Interior Lstari Food & Common House" },
