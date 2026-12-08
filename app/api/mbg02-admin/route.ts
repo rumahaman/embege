@@ -55,7 +55,7 @@ export async function POST(req:NextRequest){
   }else if(b.action==="logout"){
    if(Object.keys(b).length!==1)return reply({success:false,code:"INVALID_INPUT"},400)
   }else if(b.action==="ops"){
-   if(!parseOps(b)||!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save"].includes(b.data.operation))return reply({success:false,code:"INVALID_INPUT"},400)
+   if(!parseOps(b)||!["snapshot","inventory_add","inventory_check","merch_add","merch_sale","incident_add","incident_update","report_save","gate_set"].includes(b.data.operation))return reply({success:false,code:"INVALID_INPUT"},400)
   }else if(["save_event","staff_active"].includes(b.action)){
    if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))return reply({success:false,code:"INVALID_INPUT"},400)
   }else return reply({success:false,code:"INVALID_INPUT"},400)
