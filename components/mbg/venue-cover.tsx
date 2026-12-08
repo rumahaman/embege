@@ -8,9 +8,9 @@ import { useState } from "react"
 const photos: Record<string, { venue: string; src: string; credit?: string; source?: string; description?: string }> = {
   DMK: { venue: "Ababil Bergerak", src: "/brand/mbg-02/venues/demak-ababil-bergerak.webp" },
   MDN: { venue: "Warung Garasi Cozy Space", src: "/brand/mbg-02/venues/madiun-warung-garasi.webp" },
-  TSK: { venue: "Veloce Garage", src: "/brand/mbg-02/venues/tasikmalaya-veloce.webp", credit: "Foto: Kabar Priangan", source: "https://kabarpriangan.pikiran-rakyat.com/pariwisata/pr-1488463960/jelajah-wisata-kuliner-terdekat-dari-stasiun-tasikmalaya-veloce-garage-coffee-cocok-buat-nongki-bareng-teman" },
-  SBY: { venue: "Lstari Food & Common House", src: "/brand/mbg-02/venues/surabaya-lstari.webp", credit: "Pratinjau: @otakdori_ / Lemon8", source: "https://www.lemon8-app.com/%40otakdori_/7431074286863286800?region=id", description: "Pratinjau eksterior Lstari Food & Common House" },
-  BGR: { venue: "Creofil Social Hub", src: "/brand/mbg-02/venues/bogor-creofil.webp", credit: "Dokumentasi: Media Warta Nasional", source: "https://mediawartanasional.com/foto/1858hut-ke-1-bmsn-siap-perangi-hoaks-dan-sajikan-berita-berbasis-data-yang-akurat/", description: "Dokumentasi kegiatan outdoor di Creofil Social Hub" },
+  TSK: { venue: "Veloce Garage", src: "/brand/mbg-02/venues/tasikmalaya-veloce.webp", description: "Interior Veloce Garage" },
+  SBY: { venue: "Lstari Food & Common House", src: "/brand/mbg-02/venues/surabaya-lstari.webp", description: "Interior Lstari Food & Common House" },
+  BGR: { venue: "Creofil Social Hub", src: "/brand/mbg-02/venues/bogor-creofil.webp", description: "Interior Creofil Social Hub" },
   SKB: { venue: "Literastreet Coffee", src: "/brand/mbg-02/venues/sukabumi-literastreet.webp" },
 }
 
