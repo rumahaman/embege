@@ -182,7 +182,7 @@ export function Period02Home({initialCity="",preview=true,waitMs=0}:{initialCity
           <div className="m02-wrap">
             <div className="m02-archive-head"><div><p className="m02-eyebrow">Arsip Periode 01</p><h2>Jejak Perjumpaan<span>.</span></h2></div><p>Rumah Budaya Ratna, Malang<br/>18 Oktober 2026</p></div>
             <div className="m02-gallery">{archive.map((a,i) => <button key={a.src} className={"m02-gallery-photo m02-gallery-"+i} data-mbg-event="mbg_gallery_view" data-mbg-value="archive" onClick={() => openPhoto(i)} aria-label={"Perbesar foto: "+a.alt}><Art file={a.src} alt={a.alt} width={a.w} height={a.h}/></button>)}</div>
-            <p className="m02-archive-caption">Dokumentasi MBG 0.1 · Malang. Arsip kota lain akan ditambahkan setelah materi tersedia.</p><Link href="/arsip/periode-01" className="m02-text-link" style={{color:"inherit"}}>Lihat arsip periode 01 <ArrowUpRight size={14}/></Link>
+            <p className="m02-archive-caption">Dokumentasi MBG 0.1 · Malang.</p><Link href="/arsip/periode-01" className="m02-text-link" style={{color:"inherit"}}>Lihat arsip periode 01 <ArrowUpRight size={14}/></Link>
           </div>
         </section>
         {/* C: Compact & Modular */}
@@ -208,7 +208,7 @@ export function Period02Home({initialCity="",preview=true,waitMs=0}:{initialCity
       <footer id="kontak" className="m02-footer">
         <div className="m02-wrap">
           <div className="m02-footer-top"><div className="m02-footer-id"><Image src="/images/logo-bgn.jpg" alt="Badan Gigs Nasional" width={50} height={50}/><div><strong>Manggung Bergizi Gratis.</strong><small>Dipersembahkan oleh Badan Gigs Nasional</small></div></div><div className="m02-closing">Musik, sajak, dan <RotatingFooterWord/>.</div></div>
-          <div className="m02-partners">Media Partner · Menunggu konfirmasi Periode 02</div>
+          <div className="m02-partners">Media Partner</div>
           <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
         </div>
       </footer>
