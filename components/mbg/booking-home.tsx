@@ -6,7 +6,7 @@ import { errorMessage } from "@/lib/mbg02/contracts/error-message.mjs"
 import Image from "next/image"
 import { VenueCover } from "@/components/mbg/venue-cover"
 import Link from "next/link"
-import { cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
+import { OPEN_GATE_LABEL, cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
 import {fallbackEvents,eventDay,eventDate,parseEventMaster,type EventInfo} from "@/lib/mbg02-event-master"
 import dynamic from "next/dynamic"
 import { trackMbg } from "@/components/mbg/public-analytics"
@@ -250,7 +250,8 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
                   </div>
                   <div className="m02-explorer-facts">
                     <p><CalendarDays size={19} aria-hidden="true"/><span>{eventDay(selectedEvent)}, {eventDate(selectedEvent)}</span></p>
-                    {selectedEvent.startLabel&&<p><Clock size={19} aria-hidden="true"/><span>{selectedEvent.startLabel}</span></p>}
+                    <p><Clock size={19} aria-hidden="true"/><span>Open Gate: {OPEN_GATE_LABEL}</span></p>
+                    {selectedEvent.startLabel&&<p><Clock size={19} aria-hidden="true"/><span>Jam pertunjukan: {selectedEvent.startLabel}</span></p>}
                     <p><MapPin size={19} aria-hidden="true"/><span>{selectedEvent.address || "Alamat lengkap menyusul"}</span></p>
                   </div>
                 </div>

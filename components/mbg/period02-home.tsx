@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { VenueCover } from "@/components/mbg/venue-cover"
 import Link from "next/link"
-import { cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
+import { OPEN_GATE_LABEL, cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
 import {fallbackEvents,eventDay,eventDate,type EventInfo} from "@/lib/mbg02-event-master"
 import { RotatingFooterWord } from "@/components/mbg/rotating-footer-word"
 import { useEffect, useRef, useState } from "react"
@@ -122,6 +122,7 @@ export function Period02Home({initialCity="",preview=true,waitMs=0}:{initialCity
                   </div>
                   <div className="m02-explorer-facts">
                     <p><CalendarDays size={19} aria-hidden="true"/><span>{eventDay(selectedEvent)}, {eventDate(selectedEvent)}</span></p>
+                    <p><Clock size={19} aria-hidden="true"/><span>Open Gate: {OPEN_GATE_LABEL}</span></p>
                     <p><MapPin size={19} aria-hidden="true"/><span>{selectedEvent.address || "Alamat lengkap menyusul"}</span></p>
                   </div>
                 </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { headers } from "next/headers"
-import { cityBySlug, cities, cityPath, cityTitle, cityDescription, breadcrumbSchema, indexableHost, safeJsonLd, cityMapSearch, approvedEventDetails, musicEventSchema } from "@/lib/mbg02-seo.mjs"
+import { OPEN_GATE_LABEL, cityBySlug, cities, cityPath, cityTitle, cityDescription, breadcrumbSchema, indexableHost, safeJsonLd, cityMapSearch, approvedEventDetails, musicEventSchema } from "@/lib/mbg02-seo.mjs"
 import { publicSeo } from "@/app/seo-metadata"
 export const dynamic="force-dynamic"
 type Props={params:Promise<{city:string}>}
@@ -28,6 +28,7 @@ export default async function CityPage({params}:Props){
  <section style={{display:"grid",gap:12,border:"1px solid #282D8050",borderRadius:14,padding:20,background:"#fff8e9"}}>
  <h2 style={{fontSize:24,fontWeight:700}}>Informasi pertunjukan</h2>
  <p><strong>Tanggal:</strong> {city.day}{!city.confirmed?" (tentatif)":""}</p>
+ <p><strong>Open Gate:</strong> {OPEN_GATE_LABEL}</p>
  <p><strong>Venue:</strong> {city.venue||"Belum dikonfirmasi"}</p>
  {address&&<><p><strong>Alamat:</strong> {address}</p>{!event&&<p style={{fontSize:12}}>Referensi alamat: <a href={city.addressSource} target="_blank" rel="noopener noreferrer" className="m02-text-link">Sumber lokasi</a>. Pin dan detail acara mengikuti konfirmasi penyelenggara.</p>}<a className="m02-text-link" href={map} data-mbg-event="mbg_maps_click" data-mbg-value={city.code} target="_blank" rel="noopener noreferrer">{city.mapsKind==="landmark"?"Lihat Patokan Lokasi":"Lihat Lokasi"} ↗</a></>}
  {event&&<p><strong>Jam pertunjukan:</strong> {new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(event.startDate))} WIB</p>}
