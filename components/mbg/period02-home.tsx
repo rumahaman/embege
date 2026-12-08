@@ -5,7 +5,7 @@ import Link from "next/link"
 import { cityByCode, cityPath } from "@/lib/mbg02-seo.mjs"
 import {fallbackEvents,eventDay,eventDate,type EventInfo} from "@/lib/mbg02-event-master"
 import { RotatingFooterWord } from "@/components/mbg/rotating-footer-word"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, MapPin, PenLine, BookOpen, Stamp, Menu, X, Check, Mail, Smartphone } from "lucide-react"
 
 const ASSET = "/brand/mbg-02/"
@@ -30,7 +30,12 @@ function Art({ file, alt, width, height, className, priority = false, sizes = "(
 }
 
 // Release 01: public information only. No form, tracker, worker, or API write.
-export function Period02Home({initialCity="",preview=true}:{initialCity?:string;preview?:boolean}){
+export function Period02Home({initialCity="",preview=true,waitMs=0}:{initialCity?:string;preview?:boolean;waitMs?:number}){
+ useEffect(()=>{
+   if(!waitMs||preview)return
+   const timer=window.setTimeout(()=>window.location.reload(),waitMs+1200)
+   return ()=>window.clearTimeout(timer)
+ },[waitMs,preview])
  const [menu,setMenu]=useState(false)
  const events:EventInfo[]=fallbackEvents
  const [selectedEventIndex,setSelectedEventIndex]=useState(()=>Math.max(0,events.findIndex(e=>e.code===initialCity)))

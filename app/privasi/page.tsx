@@ -1,4 +1,12 @@
 import type {Metadata} from "next"
 import Link from "next/link"
-export const metadata:Metadata={title:"Informasi privasi — MBG 0.2",robots:{index:false,follow:false}}
-export default function Privacy(){return <main className="m02" style={{minHeight:"100vh",padding:"40px 20px"}}><article style={{maxWidth:700,margin:"auto",display:"grid",gap:16}}><Link href="/">← Kembali ke MBG</Link><h1 style={{fontSize:28,fontWeight:800}}>Informasi privasi</h1><p>Versi website informasi MBG 0.2 tidak menyediakan form reservasi, portal operasional, atau fitur analitik MBG. Penyedia hosting dapat memproses informasi teknis untuk pengoperasian dan keamanan website.</p><p>Kebijakan privasi layanan reservasi akan diterbitkan setelah disetujui penyelenggara. Hubungi <a href="https://instagram.com/badan.gigs.nasional">Badan Gigs Nasional</a> untuk pertanyaan.</p></article></main>}
+export const metadata:Metadata={title:"Privasi peserta | Manggung Bergizi Gratis",robots:{index:false,follow:false}}
+export default function Privacy(){return <main className="m02" style={{minHeight:"100vh",padding:"44px 20px"}}><article style={{maxWidth:680,margin:"auto",display:"grid",gap:20}}>
+<Link className="m02-text-link" href="/">← Kembali ke MBG</Link>
+<p className="m02-eyebrow">Badan Gigs Nasional · Periode 02</p>
+<h1 style={{fontSize:32,fontWeight:800,lineHeight:1.15,color:"#252B80"}}>Privasi peserta</h1>
+<p>Badan Gigs Nasional (BGN) mengelola data reservasi Manggung Bergizi Gratis. Kami menggunakan nama, nomor WhatsApp, kota pilihan, dan persetujuanmu untuk mencatat reservasi, menghindari pendaftaran ganda, menghubungimu terkait acara, serta memeriksa kehadiran. Instagram dan email bersifat opsional.</p>
+<p>Data diproses melalui Vercel dan Supabase. Cloudflare Turnstile membantu mencegah pendaftaran otomatis. Jika diaktifkan, layanan Google digunakan untuk konfirmasi email dan rekap internal. Akses data peserta dibatasi untuk petugas yang berwenang.</p>
+<p>BGN akan menghapus atau menganonimkan data kontak peserta 90 hari setelah rangkaian acara berakhir. Untuk meminta akses, koreksi, atau penghapusan data, hubungi <a className="m02-text-link" href="https://www.instagram.com/badan.gigs.nasional/">@badan.gigs.nasional</a>. Kami akan memeriksa identitas pemohon sebelum memproses permintaan.</p>
+<p>Reservasi Surabaya dikelola langsung oleh pihak venue melalui formulir terpisah. Periksa ketentuan pada formulir tersebut sebelum mengirim data.</p>
+<small>8 Desember 2026 · mbg02-v1</small></article></main>}

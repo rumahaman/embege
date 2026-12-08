@@ -105,6 +105,38 @@ body{margin:0;background:var(--mbg-background);color:var(--mbg-foreground)}
             @media(max-width:767px){#lokasi-acara .m02-explorer-intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:24px 0}#lokasi-acara .m02-explorer-van{max-height:210px}#lokasi-acara .m02-explorer-summary{gap:8px}#lokasi-acara .m02-explorer-period{font-size:10px}#lokasi-acara .m02-explorer-summary p{font-size:11px}#lokasi-acara .m02-explorer-summary p svg{width:15px}#lokasi-acara .m02-explorer-choices{gap:8px}#lokasi-acara .m02-explorer-choice{min-height:70px;padding:10px 8px}#lokasi-acara .m02-explorer-choice>strong{font-size:clamp(11px,3.4vw,14px)}#lokasi-acara .m02-explorer-choice>span{font-size:10px}#lokasi-acara .m02-explorer-check{right:4px;top:5px;width:10px;height:10px}#lokasi-acara .m02-explorer-detail{grid-template-columns:1fr}#lokasi-acara .m02-explorer-cover{min-height:155px;padding:24px 14px;gap:5px}#lokasi-acara .m02-explorer-cover>svg{width:26px;height:26px}#lokasi-acara .m02-explorer-info{padding:20px;gap:20px}}
             @media(max-width:340px){#lokasi-acara .m02-explorer-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* MBG reservation dialog: extracted from Period02Home. */
+.m02-reservation-dialog{width:440px;padding:20px;border-color:#252B8050;border-radius:15px;background:var(--mbg-surface);box-shadow:0 16px 55px #252B8033}
+.m02-reservation-dialog form{gap:12px}
+.m02-reservation-dialog .m02-field-error{color:#B42318;font-size:11px;font-weight:500}
+.m02-reservation-dialog input[aria-invalid=true]{border:1px solid #B42318}
+.m02-reservation-dialog .m02-fill-demo{border:1px solid var(--mbg-secondary);color:var(--mbg-secondary);border-radius:8px;padding:8px;font-size:12px;font-weight:600}
+.m02-reservation-dialog .m02-privacy-notice{font-size:11px;line-height:1.5;color:var(--mbg-foreground);opacity:.85}
+.m02-proof-card{display:grid;justify-items:center;text-align:center;gap:10px;border:2px dashed var(--mbg-secondary);border-radius:12px;padding:18px 12px;background:var(--mbg-background);color:var(--mbg-secondary)}
+.m02-proof-card h2{font-size:24px;font-weight:800;line-height:1.2}
+.m02-proof-card h3{font-size:21px;font-weight:800}
+.m02-proof-demo{font-size:10px;font-weight:700;color:#B42318;letter-spacing:.06em}
+.m02-proof-code{font-size:clamp(14px,4vw,19px);overflow-wrap:anywhere;max-width:100%;border:1px solid var(--mbg-secondary);padding:10px;background:var(--mbg-surface);border-radius:6px}
+.m02-proof-card p{display:flex;align-items:center;justify-content:center;gap:6px}
+.m02-reservation-dialog .m02-dialog-head{gap:8px}
+.m02-reservation-dialog .m02-reservation-intro h2{font-size:clamp(23px,5vw,29px);font-weight:800;line-height:1.2;letter-spacing:-.045em;color:var(--mbg-secondary)}
+.m02-reservation-intro p{margin-top:7px;color:var(--mbg-foreground);opacity:.78}
+.m02-reservation-dialog .m02-demo-notice{padding:8px 10px;background:var(--mbg-background);border-left:3px solid var(--mbg-primary);font-size:11px;line-height:1.5}
+.m02-reservation-dialog label{font-size:13px;color:var(--mbg-foreground);gap:6px}
+.m02-reservation-dialog label small{font-size:10px;font-weight:400;opacity:.75}
+.m02-reservation-dialog label>input:not([type=checkbox]),.m02-instagram-input{border:1px solid #252B8030;background:#fff;border-radius:8px;min-height:40px}
+.m02-reservation-dialog .m02-instagram-input{display:flex;align-items:center;gap:2px;padding-left:10px;color:var(--mbg-secondary)}
+.m02-reservation-dialog .m02-instagram-input input{border:0;background:transparent;min-width:0}
+.m02-reservation-dialog label>input.m02-city-locked{background:var(--mbg-background);border-color:#252B8050;font-weight:700;color:var(--mbg-secondary);cursor:default}
+.m02-reservation-dialog .m02-consent-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #252B8030;border-radius:12px;background:#fff;box-shadow:0 2px 5px #252B8010;font-weight:400;line-height:1.45}
+.m02-reservation-dialog .m02-consent-card input{flex:0 0 18px;width:18px;height:18px;padding:0;accent-color:var(--mbg-secondary)}
+.m02-consent-card>span:not(.m02-sajak-stamp){flex:1;min-width:0}
+.m02-sajak-stamp{flex:0 0 66px;width:66px;height:66px;border:2px dashed var(--mbg-secondary);outline:1px solid var(--mbg-primary);outline-offset:2px;border-radius:50%;background:var(--mbg-background);color:var(--mbg-secondary);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-9deg);text-align:center;line-height:1.05}
+.m02-reservation-dialog .m02-sajak-stamp small{font-size:8px;font-weight:700;letter-spacing:.09em;opacity:1;margin-bottom:3px}
+.m02-sajak-stamp strong{font-size:14px;font-style:italic;font-weight:800}
+.m02-reservation-dialog .m02-reservation-foot{text-align:center;opacity:.75}
+@media(max-width:360px){.m02-reservation-dialog{padding:14px;max-width:calc(100vw - 20px)}.m02-reservation-dialog .m02-consent-card{padding:9px;gap:8px}.m02-sajak-stamp{flex-basis:56px;width:56px;height:56px}.m02-sajak-stamp strong{font-size:12px}}
+
 .m02-explorer-cover:has(.m02-venue-fallback-art){padding:0;overflow:hidden;aspect-ratio:16/9;min-height:0}.m02-venue-fallback-art{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
 /* Zine merchandise image: preserve composition at mobile and desktop sizes. */
 .m02-product>img.m02-zine-photo{display:block;aspect-ratio:16/9;height:auto;object-fit:contain;flex-shrink:0;border-radius:4px}

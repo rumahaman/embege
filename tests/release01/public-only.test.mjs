@@ -9,7 +9,7 @@ test("only GET schedule",()=>{assert.equal(publicReleaseAllows("/api/mbg02-event
 test("all six cities closed",()=>{const rows=publicEventFallbacks();assert.equal(rows.length,6);assert.ok(rows.every(e=>e.registration_status==="CLOSED"));assert.equal(new Set(rows.map(r=>r.city_code)).size,6)})
 test("no activation via environment",()=>assert.equal(seoEnabled({VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",MBG_PRODUCTION_SEO_ENABLED:"true"}),false))
 test("no registration form or writes in homepage",()=>{const src=read("components/mbg/period02-home.tsx");assert.doesNotMatch(src,/<form|fetch\(|Turnstile|trackMbg|openReservation|api\/mbg02/);assert.match(src,/Registrasi belum dibuka/)})
-test("static public endpoint no network",()=>assert.doesNotMatch(read("app/api/mbg02-events/route.ts"),/fetch\(|process\.env|supabase/))
+test("before opening the schedule returns the closed snapshot before any network call",()=>{const src=read("app/api/mbg02-events/route.ts");assert.ok(src.includes("if(!afterOpening(")&&src.indexOf("if(!afterOpening(")<src.indexOf("await fetch("));assert.match(src,/information_only:true,test_only:false,events:publicEventFallbacks\(\)/);})
 test("no analytics on root",()=>assert.doesNotMatch(read("app/layout.tsx"),/Analytics|gtag|Script/))
 test("no external registration links on city page",()=>assert.doesNotMatch(read("app/periode-02/[city]/page.tsx"),/surabayaExternalConfig|external\.url/))
 test("city links are distinct",()=>assert.equal(new Set(cities.map(c=>c.slug)).size,6))
