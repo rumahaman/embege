@@ -7,7 +7,7 @@ const host="www.manggungbergizigratis.id"
 const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main',MBG_PRODUCTION_REGISTRATION_ENABLED:'true'}
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8')
 test('Jakarta launch boundary',()=>{
- assert.equal(new Date(opensAt).toISOString(),'2026-12-08T12:20:00.000Z')
+ assert.equal(new Date(opensAt).toISOString(),'2026-12-08T13:00:00.000Z')
  for(const time of [NaN,opensAt-1,0])assert.equal(afterOpening(env,host,time),false)
  assert.equal(afterOpening(env,host,opensAt),true)
  assert.equal(afterOpening(env,host,opensAt+1),true)
