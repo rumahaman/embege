@@ -126,7 +126,7 @@ export function Period02Home({initialCity="",preview=true,waitMs=0}:{initialCity
                   </div>
                 </div>
                 <div className="m02-explorer-actions">
-                  <div className="m02-event-status" role="status">Rencana pembukaan registrasi · 8 Desember 2026, 19.00 WIB</div>
+                  <div className="m02-event-status" role="status">Rencana pembukaan registrasi · 8 Desember 2026, 19.20 WIB</div>
                   <button type="button" className="m02-btn" disabled>Registrasi belum dibuka</button>
 
 
