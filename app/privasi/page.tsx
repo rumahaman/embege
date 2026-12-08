@@ -1,0 +1,4 @@
+import type {Metadata} from "next"
+import Link from "next/link"
+export const metadata:Metadata={title:"Informasi privasi — MBG 0.2",robots:{index:false,follow:false}}
+export default function Privacy(){return <main className="m02" style={{minHeight:"100vh",padding:"40px 20px"}}><article style={{maxWidth:700,margin:"auto",display:"grid",gap:16}}><Link href="/">← Kembali ke MBG</Link><h1 style={{fontSize:28,fontWeight:800}}>Informasi privasi</h1><p>Versi website informasi MBG 0.2 tidak menyediakan form reservasi, portal operasional, atau fitur analitik MBG. Penyedia hosting dapat memproses informasi teknis untuk pengoperasian dan keamanan website.</p><p>Kebijakan privasi layanan reservasi akan diterbitkan setelah disetujui penyelenggara. Hubungi <a href="https://instagram.com/badan.gigs.nasional">Badan Gigs Nasional</a> untuk pertanyaan.</p></article></main>}
