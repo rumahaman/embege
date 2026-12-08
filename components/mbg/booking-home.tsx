@@ -336,7 +336,6 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
       <footer id="kontak" className="m02-footer">
         <div className="m02-wrap">
           <div className="m02-footer-top"><div className="m02-footer-id"><Image src="/images/logo-bgn.jpg" alt="Badan Gigs Nasional" width={50} height={50}/><div><strong>Manggung Bergizi Gratis.</strong><small>Dipersembahkan oleh Badan Gigs Nasional</small></div></div><div className="m02-closing">Musik, sajak, dan <RotatingFooterWord/>.</div></div>
-          <div className="m02-partners">Media Partner</div>
           <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
         </div>
       </footer>
