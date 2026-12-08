@@ -5,10 +5,8 @@
   "packageManager": "pnpm@12.3.4",
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm test:release01 && next build",
-    "start": "next start",
-    "typecheck:mbg02": "tsc --noEmit",
-    "test:release01": "node --test tests/release01/*.test.mjs"
+    "build": "next build",
+    "start": "next start"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

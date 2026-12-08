@@ -1,4 +1,73 @@
-import {NextResponse} from "next/server"
-export const dynamic="force-dynamic"
-function disabled(){return NextResponse.json({success:false,code:"INFORMATION_ONLY",message:"Layanan operasional belum dibuka."},{status:503,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}})}
-export const GET=disabled,POST=disabled,PUT=disabled,PATCH=disabled,DELETE=disabled,HEAD=disabled,OPTIONS=disabled
+import { NextResponse } from "next/server"
+
+export async function GET() {
+  try {
+    const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL
+
+    if (!scriptUrl) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "GOOGLE_APPS_SCRIPT_URL belum dikonfigurasi",
+        },
+        { status: 500 }
+      )
+    }
+
+    const url = new URL(scriptUrl)
+    url.searchParams.set("action", "quota")
+
+    const response = await fetch(url.toString(), {
+      method: "GET",
+      cache: "no-store",
+      redirect: "follow",
+    })
+
+    const text = await response.text()
+
+    let data: unknown
+
+    try {
+      data = JSON.parse(text)
+    } catch {
+      console.error(
+        "Google Apps Script tidak mengembalikan JSON:",
+        text.slice(0, 1000)
+      )
+
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Google Apps Script tidak mengembalikan JSON yang valid.",
+        },
+        { status: 502 }
+      )
+    }
+
+    if (!response.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Google Apps Script mengembalikan HTTP error.",
+        },
+        { status: 502 }
+      )
+    }
+    return NextResponse.json(data)
+  } catch (error) {
+    console.error("Quota API error:", error)
+
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Gagal mengambil data kuota",
+      },
+      { status: 500 }
+    )
+  }
+}
