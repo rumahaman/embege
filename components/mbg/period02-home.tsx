@@ -108,10 +108,7 @@ export function Period02Home({initialCity="",preview=true}:{initialCity?:string;
 
             <article id="m02-explorer-detail" className="m02-explorer-detail" aria-label={"Detail pertunjukan " + selectedEvent.city}>
               <div className="m02-explorer-cover">
-                <MapPin size={36} strokeWidth={1.5} aria-hidden="true"/>
-                <span>MBG / 02</span>
-                <strong>{selectedEvent.city}</strong>
-                <p>Foto venue menyusul</p>
+                <Image src="/brand/mbg-02/venues/mbg-art.webp" alt="Ilustrasi MBG 0.2 (bukan foto venue)" width={1200} height={675} sizes="(max-width:767px) 100vw, 45vw" className="m02-venue-fallback-art"/>
               </div>
               <div className="m02-explorer-info">
                 <div aria-live="polite" aria-atomic="true">
@@ -121,17 +118,16 @@ export function Period02Home({initialCity="",preview=true}:{initialCity?:string;
                   </div>
                   <div className="m02-explorer-facts">
                     <p><CalendarDays size={19} aria-hidden="true"/><span>{eventDay(selectedEvent)}, {eventDate(selectedEvent)}</span></p>
-                    <p><Clock size={19} aria-hidden="true"/><span>{selectedEvent.startLabel || "Jam pertunjukan menyusul"}</span></p>
                     <p><MapPin size={19} aria-hidden="true"/><span>{selectedEvent.address || "Alamat lengkap menyusul"}</span></p>
                   </div>
                 </div>
                 <div className="m02-explorer-actions">
-                  <div className="m02-event-status" role="status">Registrasi publik: Belum dibuka</div>
+                  <div className="m02-event-status" role="status">Rencana pembukaan registrasi · 8 Desember 2026, 19.00 WIB</div>
                   <button type="button" className="m02-btn" disabled>Registrasi belum dibuka</button>
 
 
                   {cityByCode(selectedEvent.code)&&<Link className="m02-text-link" href={cityPath(cityByCode(selectedEvent.code)!.slug)}>Detail pertunjukan {selectedEvent.city} <ArrowUpRight size={14}/></Link>}
-                  {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} data-mbg-event="mbg_maps_click" data-mbg-value={selectedEvent.code} target="_blank" rel="noopener noreferrer">Lihat lokasi di Google Maps <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
+                  {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} data-mbg-event="mbg_maps_click" data-mbg-value={selectedEvent.code} target="_blank" rel="noopener noreferrer">{selectedEvent.code==="DMK"?"Lihat Patokan Lokasi":"Lihat Lokasi"} <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
                 </div>
               </div>
             </article>
@@ -169,7 +165,7 @@ export function Period02Home({initialCity="",preview=true}:{initialCity?:string;
               <article><PenLine/><h3>Belum punya sajak?</h3><p>Kertas dan alat tulis disediakan di venue. Tulis langsung saat tiba.</p></article>
             </div>
             <div className="m02-flow">
-              <div><CalendarDays/><b>01 · Registrasi</b><span>Online atau di tempat</span></div><ArrowRight className="m02-flow-arrow"/>
+              <div><CalendarDays/><b>01 · Registrasi</b><span>Ikuti informasi tiap kota</span></div><ArrowRight className="m02-flow-arrow"/>
               <div><PenLine/><b>02 · $etor $ajak</b><span>Serahkan tulisan</span></div><ArrowRight className="m02-flow-arrow"/>
               <div><Stamp/><b>03 · Stempel tangan</b><span>Masuk area pertunjukan</span></div>
             </div>
@@ -191,7 +187,7 @@ export function Period02Home({initialCity="",preview=true}:{initialCity?:string;
             <p className="m02-eyebrow">Merchandise / Periode 02</p><h2>Buah tangan perjalanan<span>.</span></h2>
             <div className="m02-merch-grid">
               <article className="m02-product"><Art file="tshirt.webp" alt="Kaos MBG hitam tampak depan dan belakang" width={1000} height={491}/><div><h3>Kaos MBG 0.2</h3><p className="m02-price">Rp185.000</p><p className="m02-muted">Ukuran dan stok dikonfirmasi melalui DM.</p><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link" data-mbg-event="mbg_merch_click" data-mbg-value="tshirt">Tanya ketersediaan <ArrowUpRight size={16}/></a></div></article>
-              <article className="m02-product"><div className="m02-zine"><BookOpen size={36}/><b>ZINE</b><small>PERIODE 02</small></div><div><h3>Zine</h3><p className="m02-muted">Detail dan visual produk menyusul.</p><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link" data-mbg-event="mbg_merch_click" data-mbg-value="zine">Tanya informasi <ArrowUpRight size={16}/></a></div></article>
+              <article className="m02-product"><Art file="zine.webp" alt="Visual proses penyusunan zine MBG" width={1200} height={675} className="m02-zine-photo" sizes="(max-width: 390px) 43vw, (max-width: 767px) 45vw, 24vw"/><div><h3>Zine</h3><a href="https://instagram.com/badan.gigs.nasional" target="_blank" rel="noopener noreferrer" className="m02-text-link" data-mbg-event="mbg_merch_click" data-mbg-value="zine">Tanya informasi <ArrowUpRight size={16}/></a></div></article>
             </div>
           </div>
         </section>

@@ -1,6 +1,6 @@
 import { publicEventFallbacks } from "./mbg02-seo.mjs"
 export type EventInfo = { code:string; city:string; date:number; dateIso:string; venue:string; address:string; mapsUrl:string; startLabel:string; status:"OPEN"|"CLOSED"|"UNKNOWN"; demoStatus:"OPEN"|"CLOSED"|"UNKNOWN" }
-export const fallbackEvents: EventInfo[] = publicEventFallbacks().map(c=>({code:c.city_code,city:c.city_name,date:Number(c.event_date.slice(-2)),dateIso:c.event_date,venue:c.venue_name,address:"",mapsUrl:"",startLabel:"",status:"CLOSED",demoStatus:"UNKNOWN"}))
+export const fallbackEvents: EventInfo[] = publicEventFallbacks().map(c=>({code:c.city_code,city:c.city_name,date:Number(c.event_date.slice(-2)),dateIso:c.event_date,venue:c.venue_name,address:c.venue_address,mapsUrl:c.maps_url,startLabel:"",status:"CLOSED",demoStatus:"UNKNOWN"}))
 const dayFormat=new Intl.DateTimeFormat("id-ID",{weekday:"long",timeZone:"Asia/Jakarta"})
 const dateFormat=new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"})
 const timeFormat=new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"})

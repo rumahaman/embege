@@ -16,7 +16,7 @@ export default async function CityPage({params}:Props){
  const approved=approvedEventDetails[city.code]||{}
  const event=musicEventSchema(city,approved)
  const address=event?event.location.address.streetAddress:city.address
- const map=cityMapSearch({...city,address})
+ const map=city.mapsUrl||cityMapSearch({...city,address})
  return <main className="m02" style={{minHeight:"100vh",padding:"32px 20px",background:"#F5E8CE",color:"#282D80"}}>
  {live&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(breadcrumbSchema(city))}}/>}
  {live&&event&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(event)}}/>}
@@ -29,7 +29,7 @@ export default async function CityPage({params}:Props){
  <h2 style={{fontSize:24,fontWeight:700}}>Informasi pertunjukan</h2>
  <p><strong>Tanggal:</strong> {city.day}{!city.confirmed?" (tentatif)":""}</p>
  <p><strong>Venue:</strong> {city.venue||"Belum dikonfirmasi"}</p>
- {address&&<><p><strong>Alamat:</strong> {address}</p>{!event&&<p style={{fontSize:12}}>Referensi alamat: <a href={city.addressSource} target="_blank" rel="noopener noreferrer" className="m02-text-link">Sumber lokasi</a>. Pin dan detail acara mengikuti konfirmasi penyelenggara.</p>}<a className="m02-text-link" href={map} data-mbg-event="mbg_maps_click" data-mbg-value={city.code} target="_blank" rel="noopener noreferrer">Cari venue di Google Maps ↗</a></>}
+ {address&&<><p><strong>Alamat:</strong> {address}</p>{!event&&<p style={{fontSize:12}}>Referensi alamat: <a href={city.addressSource} target="_blank" rel="noopener noreferrer" className="m02-text-link">Sumber lokasi</a>. Pin dan detail acara mengikuti konfirmasi penyelenggara.</p>}<a className="m02-text-link" href={map} data-mbg-event="mbg_maps_click" data-mbg-value={city.code} target="_blank" rel="noopener noreferrer">{city.mapsKind==="landmark"?"Lihat Patokan Lokasi":"Lihat Lokasi"} ↗</a></>}
  {event&&<p><strong>Jam pertunjukan:</strong> {new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).format(new Date(event.startDate))} WIB</p>}
  <p>{city.confirmed?"Jam pertunjukan dan informasi terbaru dapat diperiksa di halaman lokasi acara.":"Rencana pertunjukan masih tentatif. Tunggu pengumuman resmi penyelenggara."}</p>
  <Link className="m02-btn" href={"/?city="+city.slug+"#lokasi-acara"}>Lihat lokasi dan jadwal {city.name} →</Link>
