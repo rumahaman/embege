@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import {parseMirrorParticipant} from "@/lib/mbg02-mirror-participant-contract.mjs"
 import {parseLive} from "@/lib/mbg02-live-contract.mjs"
 import {parseOps} from "@/lib/mbg02-ops-contract.mjs"
 import {parseStaffCreate} from "@/lib/mbg02-staff-create.mjs"
@@ -19,17 +20,18 @@ async function forward(req:NextRequest,b?:Record<string,unknown>){
  const token=req.cookies.get(cookie)?.value||""
  if(b?.action!=="login"&&!token)return reply({success:false,code:"SESSION_EXPIRED"},401)
  try{
-  const response=await fetch(url+"/functions/v1/mbg-preview-admin",{
+  const response=await fetch(url+"/functions/v1/mbg-mirror-admin",{
    method:b?"POST":"GET",headers:{"apikey":key,"x-mbg-workload-token":workload,"x-mbg-admin-token":token,"Content-Type":"application/json"},
    ...(b?{body:JSON.stringify(b)}:{}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000)
   })
   const data=await response.json()
   if(!response.ok||data?.success!==true||data?.test_only!==true){
-   const code=["LOGIN_DENIED","RATE_LIMIT","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","STAFF_EMAIL_EXISTS","STAFF_CREATE_REJECTED","STAFF_CREATE_UNCERTAIN","ROLE_DENIED","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT","REGISTRATION_NOT_FOUND","STALE_OR_INVALID","SYNTHETIC_ONLY","UNDO_FIRST","PURGE_DISABLED","PURGE_BLOCKED","MIRROR_ACK_REQUIRED","EMAIL_RECONCILIATION_REQUIRED","RESET_BUSY","RESET_UNCERTAIN","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","WRONG_PROJECT","CONFIG"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
+   const code=["LOGIN_DENIED","RATE_LIMIT","ADMIN_FORBIDDEN","SESSION_EXPIRED","INVALID_INPUT","EVENT_NOT_FOUND","REAL_EDITION_LOCKED","STALE_EVENT","STAFF_NOT_FOUND","STAFF_EMAIL_EXISTS","STAFF_CREATE_REJECTED","STAFF_CREATE_UNCERTAIN","ROLE_DENIED","INSUFFICIENT_STOCK","IDEMPOTENCY_CONFLICT","REGISTRATION_NOT_FOUND","STALE_OR_INVALID","PARTICIPANT_BUSY","DUPLICATE_REGISTRATION","QUOTA_FULL","SYNTHETIC_ONLY","UNDO_FIRST","PURGE_DISABLED","PURGE_BLOCKED","MIRROR_ACK_REQUIRED","EMAIL_RECONCILIATION_REQUIRED","RESET_BUSY","RESET_UNCERTAIN","DATABASE_ERROR","BACKEND_UNAVAILABLE","UNAUTHORIZED_WORKLOAD","WRONG_PROJECT","CONFIG"].includes(data?.code)?data.code:"UPSTREAM_ERROR"
    const r=reply({success:false,code},response.ok?502:response.status)
    return code==="SESSION_EXPIRED"||code==="ADMIN_FORBIDDEN"||code==="LOGIN_DENIED"?clear(r):r
   }
   if(b?.action==="live"||b?.action==="staff_reset"){if(data.live?.test_only!==true)return reply({success:false,code:"UPSTREAM_ERROR"},502);return reply({success:true,test_only:true,live:data.live})}
+  if(b?.action==="participant"){if(data.participant?.test_only!==true)return reply({success:false,code:"UPSTREAM_ERROR"},502);return reply({success:true,test_only:true,participant:data.participant})}
   if(b?.action==="ops"){if(data.ops?.test_only!==true)return reply({success:false,code:"UPSTREAM_ERROR"},502);return reply({success:true,test_only:true,ops:data.ops})}
   if(b?.action==="logout")return clear(reply({success:true,test_only:true,logged_out:true}))
   if(!Array.isArray(data.events)||data.events.length!==6||!Array.isArray(data.participants)||!Array.isArray(data.audit)||typeof data.admin_name!=="string"||typeof data.expires_at!=="string")return reply({success:false,code:"UPSTREAM_ERROR"},502)
@@ -89,14 +91,17 @@ export async function POST(req:NextRequest){
    if(b.action==="staff_reset"||["purge","soft_delete"].includes(b.data?.operation))return reply({success:false,code:"RELEASE_DISABLED"},403)
    const input=parseLive(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400)
    return forward(req,input)
+  }else if(b.action==="participant"){
+   const input=parseMirrorParticipant(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400);return forward(req,input)
   }else if(b.action==="ops"){
-   if(b.data?.operation==="gate_set")return reply({success:false,code:"RELEASE_DISABLED"},403)
+   
    const input=parseOps(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400)
    return forward(req,input)
   }else if(b.action==="staff_create"){
    const input=parseStaffCreate(b);if(!input)return reply({success:false,code:"INVALID_INPUT"},400)
    return forward(req,input)
   }else if(["save_event","staff_active"].includes(b.action)){
+   if(b.action==="save_event"&&b.cityCode==="SBY"&&b.data?.demo_status!=="CLOSED")return reply({success:false,code:"INVALID_INPUT"},409)
    if(Object.keys(b).some(k=>!["action","cityCode","data"].includes(k))||!cities.has(b.cityCode)||!b.data||typeof b.data!=="object"||Array.isArray(b.data))return reply({success:false,code:"INVALID_INPUT"},400)
   }else return reply({success:false,code:"INVALID_INPUT"},400)
   return forward(req,b)
