@@ -1,5 +1,6 @@
 "use client"
 
+import { rundownFor } from "@/lib/mbg02-rundown.mjs"
 import { mirrorEvents, previewProof, reservationCalendar } from "@/lib/mbg02-mirror.mjs"
 import { isPublicReservationProof } from "@/lib/mbg02/contracts/reservation-proof.mjs"
 import { errorMessage } from "@/lib/mbg02/contracts/error-message.mjs"
@@ -261,6 +262,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
                     <p><Clock size={19} aria-hidden="true"/><span>Open Gate: {OPEN_GATE_LABEL}</span></p>
                     {selectedEvent.startLabel&&<p><Clock size={19} aria-hidden="true"/><span>Jam pertunjukan: {selectedEvent.startLabel}</span></p>}
                     <p><MapPin size={19} aria-hidden="true"/><span>{selectedEvent.address || "Alamat lengkap menyusul"}</span></p>
+                    {rundownFor(selectedEvent.code)&&<div className="m02-rundown"><strong>Jadwal Sidak · WIB</strong><ul>{rundownFor(selectedEvent.code)?.slots.map((slot:string)=><li key={slot}>{slot}</li>)}</ul>{selectedEvent.code==="SBY"&&<p>Wajib pesan minum terlebih dahulu.</p>}<small>Open Gate 19.00 WIB · kandidat berdasarkan poster terbaru.</small></div>}
                   </div>
                 </div>
                 <div className="m02-explorer-actions">
