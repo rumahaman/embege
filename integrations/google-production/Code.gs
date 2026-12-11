@@ -48,7 +48,7 @@ function mbgRunProduction(kind){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
  try{
  const c=mbgProductionConfig(kind);
- if(kind==="EMAIL_CONFIRMATION"&&MailApp.getRemainingDailyQuota()<1)throw Error("QUOTA");
+ if(kind==="EMAIL_CONFIRMATION"){const remaining=MailApp.getRemainingDailyQuota();if(!Number.isInteger(remaining)||remaining<0)throw Error("QUOTA_READ");console.log(JSON.stringify({event:"mbg_email_quota",remaining,observed_at:new Date().toISOString()}));if(remaining<1)return;}
  const j=mbgCall(c,{action:"claim"});if(j.claimed!==true)return;
  const ids={jobId:j.job_id,attemptId:j.attempt_id};let prepared;
  try{prepared=kind==="EMAIL_CONFIRMATION"?emailContent(j.payload):sheetRow(j.payload)}catch(e){mbgCall(c,{action:"finish",...ids,outcome:"RETRY"});throw Error("PRE_DISPATCH")}
