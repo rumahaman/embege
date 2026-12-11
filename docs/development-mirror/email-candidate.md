@@ -1,0 +1,2 @@
+# Email Rev03 candidate
+Source restored from legacy development. Candidate only: do not copy to live Apps Script without source parity review and approval. Open Gate 19.00 WIB is a draft pending organizer confirmation. Calendar is all-day, no attendee identifiers. Images use existing official public assets; Gmail/Outlook remote image rendering has not been verified. No real mail is sent by repository tests.
