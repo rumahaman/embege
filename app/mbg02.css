@@ -149,3 +149,6 @@ body{margin:0;background:var(--mbg-background);color:var(--mbg-foreground)}
 #lokasi-acara .m02-venue-media>img.m02-venue-fallback-art{object-fit:contain}
 #lokasi-acara .m02-venue-photo-note{position:absolute;bottom:8px;left:8px;right:8px;padding:5px 8px;border-radius:4px;background:#FFF9EDeb;color:#252B80;font-size:11px;line-height:1.4;letter-spacing:0;text-align:center}
 
+
+/* Mirror candidate refinements */
+.m02 .m02-ink .m02-text-link{color:#FFF9ED!important;text-decoration:underline;text-underline-offset:4px}.m02-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}.m02-dialog-head>.m02-icon-btn{margin-left:auto}.m02-explorer-choice small{display:block;font-size:11px}.m02-editorial-ticket{border:2px solid #252B80;background:#FFF9ED;padding:18px;border-radius:8px}.m02-editorial-ticket img{margin:0 auto}.m02-ticket-actions{display:flex;gap:12px;flex-wrap:wrap}.m02-ticket-actions button,.m02-editorial-ticket button.m02-text-link{border:0;background:none;padding:4px 0}.m02-mirror-sticky{display:none}@media(max-width:767px){.m02-mirror-sticky{display:block;position:fixed;bottom:0;left:0;right:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#F5E8CE;z-index:39;border-top:1px solid #252B8030}.m02-mirror-sticky .m02-btn{width:100%}.m02-reservation-dialog input:not([type=checkbox]){font-size:16px}.m02{padding-bottom:74px}}

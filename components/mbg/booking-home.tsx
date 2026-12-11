@@ -1,5 +1,6 @@
 "use client"
 
+import { mirrorEvents, previewProof, reservationCalendar } from "@/lib/mbg02-mirror.mjs"
 import { isPublicReservationProof } from "@/lib/mbg02/contracts/reservation-proof.mjs"
 import { errorMessage } from "@/lib/mbg02/contracts/error-message.mjs"
 
@@ -37,7 +38,7 @@ function Art({ file, alt, width, height, className, priority = false, sizes = "(
   return <Image src={ASSET + file} alt={alt} width={width} height={height} sizes={sizes} className={className} priority={priority} />
 }
 
-export function Period02Home({mode="preview",siteKey="",registrationEnabled=false,surabayaExternal={external:false,url:""},initialCity=""}:{mode?:"preview"|"production";siteKey?:string;registrationEnabled?:boolean;surabayaExternal?:{external:boolean;url:string};initialCity?:string}) {
+export function Period02Home({mode="preview",siteKey="",registrationEnabled=false,surabayaExternal={external:false,url:""},initialCity="",mirrorSimulation=false}:{mirrorSimulation?:boolean;mode?:"preview"|"production";siteKey?:string;registrationEnabled?:boolean;surabayaExternal?:{external:boolean;url:string};initialCity?:string}) {
   const demo=mode==="preview"
   const [captcha,setCaptcha]=useState("")
   const [captchaReset,setCaptchaReset]=useState(0)
@@ -52,12 +53,12 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
   const [events,setEvents] = useState<EventInfo[]>(fallbackEvents)
   const [masterState,setMasterState] = useState<"loading"|"ready"|"error">("loading")
   const [masterReload,setMasterReload] = useState(0)
-  useEffect(()=>{const controller=new AbortController();setMasterState(prev=>prev==="ready"?"ready":"loading");void (async()=>{try{
+  useEffect(()=>{if(demo&&mirrorSimulation){setEvents(mirrorEvents(fallbackEvents));setMasterState("ready");return}const controller=new AbortController();setMasterState("loading");void (async()=>{try{
     const response=await fetch(demo?"/api/mbg02-preview/registration?events=1":"/api/mbg02-events",{cache:"no-store",signal:controller.signal});const data=await response.json();
     if(!response.ok)throw new Error("master")
     const next=parseEventMaster(data,demo)
     if(!controller.signal.aborted){setEvents(next);setMasterState("ready")}
-  }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload,demo])
+  }catch{if(!controller.signal.aborted)setMasterState("error")}})();return()=>controller.abort()},[masterReload,demo,mirrorSimulation])
   useEffect(()=>{
     if(dialogOpen)return
     const refresh=()=>{if(!document.hidden)setMasterReload(v=>v+1)}
@@ -114,6 +115,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
     if (formData.get("sajak") !== "on" || formData.get("identity") !== "on" || (!demo&&formData.get("privacy")!=="on")) return
     if(!demo&&(!registrationEnabled||!captcha)){setSubmitError("Selesaikan verifikasi keamanan terlebih dahulu.");return}
     const validated = validate(fields)
+    if(!validated.values.instagram)validated.errors.instagram="Isi username Instagram."
     setFieldErrors(validated.errors)
     if(Object.keys(validated.errors).length) {
       setSubmitError("Periksa isian yang ditandai sebelum melanjutkan.")
@@ -135,7 +137,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
     setSubmitting(true)
     setSubmitError("")
     try {
-      const response = await fetch(demo?"/api/mbg02-preview/registration":"/api/mbg02-registration", {
+      const response = demo&&mirrorSimulation ? new Response(JSON.stringify(previewProof(code,requestId.current)),{status:201,headers:{"Content-Type":"application/json"}}) : await fetch(demo?"/api/mbg02-preview/registration":"/api/mbg02-registration", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify(demo?{cityCode:code, requestId:requestId.current, sajakAgreed:true, identityAgreed:true}:{cityCode:code,requestId:requestId.current,...validated.values,sajakAgreed:true,identityAgreed:true,privacyAgreed:true,privacyVersion:"mbg02-v1",captchaToken:captcha}),
         cache:"no-store", signal:AbortSignal.timeout(demo?18000:45000)
@@ -168,6 +170,12 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
       submittingRef.current = false
     }
   }
+  const [sticky,setSticky]=useState(false)
+  useEffect(()=>{const hero=document.querySelector(".m02-hero");if(!hero||typeof IntersectionObserver==="undefined")return;const observer=new IntersectionObserver(([entry])=>setSticky(!entry.isIntersecting&&entry.boundingClientRect.bottom<0));observer.observe(hero);return()=>observer.disconnect()},[])
+  const proofEvent=events.find(e=>e.city===city)
+  const calendar=proofEvent?reservationCalendar(proofEvent):null
+  function downloadCalendar(){if(!calendar)return;const url=URL.createObjectURL(new Blob([calendar.ics],{type:"text/calendar;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="mbg02-"+proofEvent?.code+".ics";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+  async function copyProof(){try{await navigator.clipboard.writeText(reservationNumber);setSubmitError("Nomor disalin.")}catch{setSubmitError("Salin nomor secara manual.")}}
   function openPhoto(index: number) {
     setPhoto(index)
     gallery.current?.showModal()
@@ -234,7 +242,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
               {events.map((e, i) => (
                 <button key={e.city} type="button" className="m02-explorer-choice" aria-pressed={selectedEventIndex === i} aria-controls="m02-explorer-detail" onPointerEnter={e => { if (e.pointerType === "mouse" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {interest.current=true;setSelectedEventIndex(i)} }} onFocus={() => {interest.current=true;setSelectedEventIndex(i)}} onClick={() => {interest.current=true;setSelectedEventIndex(i);if(!demo)trackMbg("mbg_city_select",e.code)}}>
                   <span>{e.date} Des · {eventDay(e)}</span>
-                  <strong>{e.city}</strong>
+                  <strong>{e.city}</strong><small>{isExternal(e)?"Eksternal":masterState!=="ready"?"Belum terverifikasi":mayReserve(e)?"Terbuka":"Ditutup"}</small>
                   {selectedEventIndex === i && <Check className="m02-explorer-check" size={16} aria-hidden="true"/>}
                 </button>
               ))}
@@ -257,7 +265,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
                 </div>
                 <div className="m02-explorer-actions">
                   <div className="m02-event-status" role="status">{isExternal(selectedEvent)?(surabayaExternal.url?"Reservasi melalui pihak venue":"Tautan reservasi venue menyusul"):<>Registrasi publik: {masterState==="ready"?(selectedEvent.status==="OPEN"&&(demo||registrationEnabled)?"Terbuka":"Belum dibuka"):masterState==="loading"?"Memuat…":"Belum terverifikasi"}{demo&&<> · Internal: {masterState==="ready"?(selectedEvent.demoStatus==="OPEN"?"Terbuka":"Ditutup"):masterState==="loading"?"Memuat…":"Tidak tersedia"}</>}</>}</div>
-                  {isExternal(selectedEvent)?(surabayaExternal.url?<a className="m02-btn" href={surabayaExternal.url} data-mbg-event="mbg_external_reservation_click" data-mbg-value="SBY" target="_blank" rel="noopener noreferrer">Reservasi Kehadiran <ArrowUpRight size={17} aria-hidden="true"/></a>:<button type="button" className="m02-btn" disabled>Tautan reservasi menyusul</button>):masterState==="ready"&&mayReserve(selectedEvent)?reserve(selectedEvent.city,"Reservasi Kehadiran"+(demo?" (internal)":"")):<button type="button" className="m02-btn" disabled>{masterState==="loading"?"Memuat status…":demo?"Reservasi internal tidak tersedia":"Registrasi belum dibuka"}</button>}
+                  {isExternal(selectedEvent)?(surabayaExternal.url?<a className="m02-btn" href={surabayaExternal.url} data-mbg-event="mbg_external_reservation_click" data-mbg-value="SBY" target="_blank" rel="noopener noreferrer">Reservasi Kehadiran <ArrowUpRight size={17} aria-hidden="true"/></a>:<button type="button" className="m02-btn" disabled>Tautan reservasi menyusul</button>):masterState==="ready"&&mayReserve(selectedEvent)?reserve(selectedEvent.city,"Reservasi Kehadiran"+(demo?" (internal)":"")):<button type="button" className="m02-btn" disabled>{masterState==="loading"?"Memuat status…":masterState==="error"?"Status belum terverifikasi":demo?"Reservasi internal tidak tersedia":"Registrasi ditutup"}</button>}
                    {masterState==="error"&&<button type="button" className="m02-text-link" onClick={()=>setMasterReload(v=>v+1)}>Muat ulang data venue</button>}
                   {cityByCode(selectedEvent.code)&&<Link className="m02-text-link" href={cityPath(cityByCode(selectedEvent.code)!.slug)}>Detail pertunjukan {selectedEvent.city} <ArrowUpRight size={14}/></Link>}
                   {selectedEvent.mapsUrl?<a className="m02-text-link" href={selectedEvent.mapsUrl} data-mbg-event="mbg_maps_click" data-mbg-value={selectedEvent.code} target="_blank" rel="noopener noreferrer">{selectedEvent.code==="DMK"?"Lihat Patokan Lokasi":"Lihat Lokasi"} <ArrowUpRight size={14}/></a>:<span className="m02-location-pending">Google Maps — tautan lokasi menyusul</span>}
@@ -337,17 +345,18 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
       <footer id="kontak" className="m02-footer">
         <div className="m02-wrap">
           <div className="m02-footer-top"><div className="m02-footer-id"><Image src="/images/logo-bgn.jpg" alt="Badan Gigs Nasional" width={50} height={50}/><div><strong>Manggung Bergizi Gratis.</strong><small>Dipersembahkan oleh Badan Gigs Nasional</small></div></div><div className="m02-closing">Musik, sajak, dan <RotatingFooterWord/>.</div></div>
-          <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small></div>
+          <div className="m02-copyright">© 2026 Badan Gigs Nasional<br/><small>Republik Indienesia</small> · <Link href="/privasi">Pemberitahuan privasi</Link></div>
         </div>
       </footer>
+      {sticky&&!dialogOpen&&<div className="m02-mirror-sticky">{reserve()}</div>}
       <dialog ref={reservation} className="m02-dialog m02-reservation-dialog" aria-labelledby="m02-reservation-title" onClose={()=>{setDialogOpen(false);setCaptcha("");setFields({name:"",instagram:"",whatsapp:"",email:""});setFieldErrors({});setProofName("");setProofEmail(false)}} onCancel={e => { if (submittingRef.current||(!demo&&retryLocked)) e.preventDefault() }}>
-        <div className="m02-dialog-head"><p className="m02-eyebrow">{demo?"MANGGUNG BERGIZI GRATIS / 02":"MANGGUNG BERGIZI GRATIS / 02"}</p><button type="button" className="m02-icon-btn" disabled={submitting||(!demo&&retryLocked)} onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
+        <div className="m02-dialog-head">{!complete&&<p className="m02-eyebrow">MANGGUNG BERGIZI GRATIS / 02</p>}<button type="button" className="m02-icon-btn" disabled={submitting||(!demo&&retryLocked)} onClick={() => reservation.current?.close()} aria-label="Tutup reservasi"><X/></button></div>
         {!registrationEnabled && !demo ? null : !complete ? <form onSubmit={submitReservation} aria-busy={submitting}>
           <div className="m02-reservation-intro"><h2 id="m02-reservation-title">Reservasi Kehadiran</h2><p>1 Reservasi = 1 Orang. Isi datamu untuk ikut perjalanan Manggung Bergizi Gratis.</p></div>
           {demo&&<p className="m02-demo-notice">Gunakan data contoh saja. Isian pribadi tidak dikirim; sistem hanya menyimpan data contoh. Tidak ada email atau reservasi resmi.</p>}
           {demo&&<button type="button" className="m02-fill-demo" disabled={submitting} onClick={()=>{setFields({name:"Peserta Demo",instagram:"demo.mbg",whatsapp:"080000000000",email:"demo@example.com"});setFieldErrors({});setSubmitError("")}}>Isi data contoh otomatis</button>}
           <label>Nama Lengkap<input required maxLength={150} value={fields.name} disabled={submitting} readOnly={!demo&&retryLocked} onChange={e=>updateField("name",e.target.value)} aria-invalid={!!fieldErrors.name} placeholder={demo?"Nama contoh":"Nama sesuai identitas"} autoComplete="off"/>{fieldErrors.name&&<span className="m02-field-error">{fieldErrors.name}</span>}</label>
-          <label>Instagram (opsional)<span className="m02-instagram-input"><span aria-hidden="true">@</span><input maxLength={31} value={fields.instagram} disabled={submitting} readOnly={!demo&&retryLocked} onChange={e=>updateField("instagram",e.target.value)} aria-invalid={!!fieldErrors.instagram} placeholder="username" autoComplete="off"/></span>{fieldErrors.instagram&&<span className="m02-field-error">{fieldErrors.instagram}</span>}</label>
+          <label>Instagram (wajib)<span className="m02-instagram-input"><span aria-hidden="true">@</span><input required maxLength={31} value={fields.instagram} disabled={submitting} readOnly={!demo&&retryLocked} onChange={e=>updateField("instagram",e.target.value)} aria-invalid={!!fieldErrors.instagram} placeholder="username" autoComplete="off"/></span>{fieldErrors.instagram&&<span className="m02-field-error">{fieldErrors.instagram}</span>}</label>
           <label>Nomor WhatsApp<input required type="tel" inputMode="tel" maxLength={32} value={fields.whatsapp} disabled={submitting} readOnly={!demo&&retryLocked} onChange={e=>updateField("whatsapp",e.target.value)} aria-invalid={!!fieldErrors.whatsapp} placeholder="08xx xxxx xxxx atau +628xx xxxx xxxx" autoComplete="off"/>{fieldErrors.whatsapp&&<span className="m02-field-error">{fieldErrors.whatsapp}</span>}</label>
           <label>Email (Opsional)<input type="email" maxLength={254} value={fields.email} disabled={submitting} readOnly={!demo&&retryLocked} onChange={e=>updateField("email",e.target.value)} aria-invalid={!!fieldErrors.email} placeholder={demo?"demo@example.com":"nama@email.com"} autoComplete="off"/>{fieldErrors.email&&<span className="m02-field-error">{fieldErrors.email}</span>}</label>
           <label><span>Kota Acara <small>(dikunci sesuai pilihan venue)</small></span><input className="m02-city-locked" readOnly value={city} autoComplete="off"/></label>
@@ -357,7 +366,7 @@ export function Period02Home({mode="preview",siteKey="",registrationEnabled=fals
           <p className="m02-reservation-foot">1 Reservasi = 1 Orang</p>
           {submitError && <p role="alert" style={{color:"#B42318"}}>{submitError}</p>}
           <button className="m02-btn" disabled={submitting||(!demo&&!captcha)} type="submit">{submitting ? "Menyimpan…" : demo?"Reservasi contoh":"Reservasi Kehadiran"} <ArrowRight size={16}/></button>
-        </form> : <div className="m02-success" role="status"><div className="m02-proof-card"><p className="m02-eyebrow">MANGGUNG BERGIZI GRATIS / 02</p>{demo&&<span className="m02-proof-demo">BUKTI CONTOH · BUKAN RESERVASI RESMI</span>}<Check size={32}/><h2 id="m02-reservation-title">{demo?"Registrasi uji berhasil.":"Reservasi berhasil."}</h2><strong className="m02-proof-code">{reservationNumber}</strong><h3>{city}</h3><p>{eventDate(events.find(e=>e.city===city)||fallbackEvents[0])} · {events.find(e=>e.city===city)?.venue || "Venue menyusul"}</p><p>{proofName||"Peserta"} · 1 orang</p><p>Bawa satu sajak dan tunjukkan identitas saat registrasi.</p><p><Mail size={16}/> {demo?"Email tidak dikirim dalam mode uji.":proofEmail?"Simpan bukti ini tanpa menunggu email konfirmasi.":"Email tidak diisi."}</p><p><Smartphone size={16}/> {demo?"Screenshot hanya untuk pengujian.":"Simpan screenshot bukti reservasi ini."}</p></div><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
+        </form> : <div className="m02-success" role="status"><div className="m02-proof-card m02-editorial-ticket"><Image src="/brand/mbg-02/logo.webp" alt="MBG" width={96} height={96}/><p className="m02-eyebrow">MANGGUNG BERGIZI GRATIS / 02</p>{demo&&<span className="m02-proof-demo">BUKTI CONTOH · BUKAN RESERVASI RESMI</span>}<Check size={32}/><h2 id="m02-reservation-title">{demo?"Registrasi uji berhasil.":"Reservasi berhasil."}</h2><strong className="m02-proof-code">{reservationNumber}</strong><h3>{city}</h3><p>{eventDate(events.find(e=>e.city===city)||fallbackEvents[0])} · {events.find(e=>e.city===city)?.venue || "Venue menyusul"}</p><p>{proofName||"Peserta"} · 1 orang</p><p>Open Gate: {OPEN_GATE_LABEL}{demo?" (kandidat)":""}</p>{proofEvent?.address&&<p>{proofEvent.address}</p>}{proofEvent?.mapsUrl&&<a className="m02-text-link" href={proofEvent.mapsUrl} target="_blank" rel="noopener noreferrer">Lihat lokasi</a>}{calendar&&<div className="m02-ticket-actions"><a className="m02-text-link" href={calendar.google} target="_blank" rel="noopener noreferrer">Google Calendar</a><button type="button" className="m02-text-link" onClick={downloadCalendar}>Unduh .ics</button></div>}<button type="button" className="m02-text-link" onClick={()=>void copyProof()}>Salin nomor reservasi</button>{submitError&&<p role="status">{submitError}</p>}<p>Bawa satu sajak dan tunjukkan identitas saat registrasi.</p><p><Mail size={16}/> {demo?"Email tidak dikirim dalam mode uji.":proofEmail?"Simpan bukti ini tanpa menunggu email konfirmasi.":"Email tidak diisi."}</p><p><Smartphone size={16}/> {demo?"Screenshot hanya untuk pengujian.":"Simpan screenshot bukti reservasi ini."}</p></div><button type="button" className="m02-btn" onClick={() => reservation.current?.close()}>Tutup</button></div>}
       </dialog>
       <dialog ref={gallery} className="m02-lightbox"><button type="button" className="m02-icon-btn" onClick={() => gallery.current?.close()} aria-label="Tutup foto"><X/></button>{photo !== null && <Art file={archive[photo].src} alt={archive[photo].alt} width={archive[photo].w} height={archive[photo].h} sizes="90vw"/>}</dialog>
     </div>
