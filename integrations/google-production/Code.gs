@@ -23,10 +23,11 @@ function mbgProductionConfig(kind){
  return {kind,url,token,key,sheetId:p.getProperty("MBG_PRODUCTION_SHEET_ID")||""};
 }
 function mbgCall(c,body){
- const r=UrlFetchApp.fetch(c.url,{method:"post",contentType:"application/json",headers:{"apikey":c.key,"x-mbg-worker-kind":c.kind,"x-mbg-worker-token":c.token},payload:JSON.stringify(body),muteHttpExceptions:true,followRedirects:false});
- let b;try{b=JSON.parse(r.getContentText())}catch(e){throw Error("TRANSPORT")}
- if(r.getResponseCode()<200||r.getResponseCode()>=300||b.success!==true)throw Error("WORKER_REJECTED");
- return b;
+ let r;try{r=UrlFetchApp.fetch(c.url,{method:"post",contentType:"application/json",headers:{"apikey":c.key,"x-mbg-worker-kind":c.kind,"x-mbg-worker-token":c.token},payload:JSON.stringify(body),muteHttpExceptions:true,followRedirects:false});}catch(_){throw Error("TRANSPORT_FETCH")}
+ const status=r.getResponseCode();if(status===429||status>=500)throw Error("TRANSPORT_TEMPORARY");
+ let data;try{data=JSON.parse(r.getContentText())}catch(_){throw Error("TRANSPORT_JSON")}
+ if(status<200||status>=300||data?.success!==true)throw Error("WORKER_REJECTED");
+ return data;
 }
 function mbgSheetWrite(c,row){
  if(!/^[a-zA-Z0-9_-]{20,}$/.test(c.sheetId)||c.sheetId==="1lB_AF9u1parNkcXxqwTiHV4Cd-LXYU-VKkAk2SqBQGo")throw Error("SHEET_CONFIG");
@@ -44,20 +45,45 @@ function mbgSheetWrite(c,row){
  const padded=MBG_HEADERS.map((_,i)=>String(got[i]??""));
  if(JSON.stringify(padded)!==JSON.stringify(row))throw Error("READBACK_MISMATCH");
 }
+// Development candidate. Do not install on the live project without review.
+const MBG_WORKER_BUDGET_MS=45000;
+const MBG_WORKER_MAX_BATCH=5;
+function mbgBatchLimit(raw){return typeof raw==="string"&&/^[1-5]$/.test(raw)?Math.min(Number(raw),MBG_WORKER_MAX_BATCH):1;}
+function mbgSafeError(e){const allowed=["DISABLED","CONFIG","QUOTA_READ","TRANSPORT_FETCH","TRANSPORT_TEMPORARY","TRANSPORT_JSON","WORKER_REJECTED","PRE_DISPATCH","DISPATCH_DENIED","DISPATCH_UNKNOWN","FINISH_UNCONFIRMED","SHEET_CONFIG","SHEET_HEADER","DUPLICATE_ROW","SHEET_CAPACITY","READBACK_MISMATCH","INVALID_PAYLOAD"];return allowed.includes(e?.message)?e.message:"SERVICE_ERROR";}
 function mbgRunProduction(kind){
- const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
+ const started=Date.now();let phase="START",processed=0,lock,acquired=false,result="ERROR";
+ const log=(event,extra={})=>console.log(JSON.stringify({event,kind,run_started_at:new Date(started).toISOString(),elapsed_ms:Math.max(0,Date.now()-started),phase,processed,...extra}));
+ const step=(name)=>{phase=name;log("worker_phase")};
+ const withinBudget=()=>Date.now()-started<MBG_WORKER_BUDGET_MS;
+ // Finish is replay-safe for the same attempt in the live RPC. Never replay claim, begin or dispatch.
+ const finish=(cfg,ids,outcome)=>{step("FINISH_"+outcome);try{return mbgCall(cfg,{action:"finish",...ids,outcome})}catch(e){if(!withinBudget()||!["TRANSPORT_FETCH","TRANSPORT_TEMPORARY","TRANSPORT_JSON"].includes(mbgSafeError(e)))throw e;log("worker_ack_retry",{code:mbgSafeError(e)});return mbgCall(cfg,{action:"finish",...ids,outcome})}};
+ log("worker_start");
  try{
- const c=mbgProductionConfig(kind);
- if(kind==="EMAIL_CONFIRMATION"){const remaining=MailApp.getRemainingDailyQuota();if(!Number.isInteger(remaining)||remaining<0)throw Error("QUOTA_READ");console.log(JSON.stringify({event:"mbg_email_quota",remaining,observed_at:new Date().toISOString()}));if(remaining<1)return;}
- const j=mbgCall(c,{action:"claim"});if(j.claimed!==true)return;
- const ids={jobId:j.job_id,attemptId:j.attempt_id};let prepared;
- try{prepared=kind==="EMAIL_CONFIRMATION"?emailContent(j.payload):sheetRow(j.payload)}catch(e){mbgCall(c,{action:"finish",...ids,outcome:"RETRY"});throw Error("PRE_DISPATCH")}
- // A failed begin response never authorizes external dispatch. Lease recovery handles ambiguity.
- const begin=mbgCall(c,{action:"begin",...ids});if(begin.dispatch_allowed!==true)throw Error("DISPATCH_DENIED");
- try{if(kind==="EMAIL_CONFIRMATION")MailApp.sendEmail(prepared);else mbgSheetWrite(c,prepared)}
- catch(e){try{mbgCall(c,{action:"finish",...ids,outcome:"UNKNOWN"})}catch(_){}throw Error("DISPATCH_UNKNOWN")}
- mbgCall(c,{action:"finish",...ids,outcome:"SUBMITTED"});
- }finally{lock.releaseLock()}
+  step("LOCK");lock=LockService.getScriptLock();acquired=lock.tryLock(1000);if(!acquired){result="LOCK_BUSY";return}
+  step("CONFIG");const cfg=mbgProductionConfig(kind);
+  const limit=mbgBatchLimit(PropertiesService.getScriptProperties().getProperty("MBG_WORKER_BATCH_LIMIT"));
+  for(let i=0;i<limit;i++){
+   if(!withinBudget()){result="BUDGET_REACHED";return}
+   if(kind==="EMAIL_CONFIRMATION"){step("QUOTA");const remaining=MailApp.getRemainingDailyQuota();if(!Number.isInteger(remaining)||remaining<0)throw Error("QUOTA_READ");log("worker_quota",{remaining});if(remaining<1){result="QUOTA_EXHAUSTED";return}}
+   if(!withinBudget()){result="BUDGET_REACHED";return}
+   step("CLAIM");const j=mbgCall(cfg,{action:"claim"});
+   if(j.claimed!==true){result=["EMPTY","BUSY","NO_ACTIVE_RECIPIENT"].includes(j.reason)?j.reason:"NO_JOB";return}
+   const ids={jobId:j.job_id,attemptId:j.attempt_id};let prepared;
+   step("PREPARE");try{prepared=kind==="EMAIL_CONFIRMATION"?emailContent(j.payload):sheetRow(j.payload)}catch(_){finish(cfg,ids,"RETRY");throw Error("PRE_DISPATCH")}
+   // Budget check before authorizing dispatch; a claimed job has not yet produced a side effect.
+   if(!withinBudget()){finish(cfg,ids,"RETRY");result="BUDGET_REACHED";return}
+   step("BEGIN");const begin=mbgCall(cfg,{action:"begin",...ids});if(begin.dispatch_allowed!==true)throw Error("DISPATCH_DENIED");
+   step("DISPATCH");try{if(kind==="EMAIL_CONFIRMATION")MailApp.sendEmail(prepared);else mbgSheetWrite(cfg,prepared)}
+   catch(_){try{finish(cfg,ids,"UNKNOWN")}catch(e){log("worker_ack_unconfirmed",{code:mbgSafeError(e)})}throw Error("DISPATCH_UNKNOWN")}
+   try{const ack=finish(cfg,ids,"SUBMITTED");if(ack.status!=="DONE")throw Error("FINISH_UNCONFIRMED")}catch(_){throw Error("FINISH_UNCONFIRMED")}
+   processed++;log("worker_job_done");
+  }
+  result="BATCH_COMPLETE";
+ }catch(e){log("worker_error",{code:mbgSafeError(e)});throw Error("MBG_WORKER_"+phase+"_"+mbgSafeError(e))}
+ finally{
+  try{if(acquired){step("UNLOCK");lock.releaseLock()}}catch(_){log("worker_unlock_error");result="ERROR";throw Error("MBG_WORKER_UNLOCK_SERVICE_ERROR")}
+  finally{log("worker_heartbeat",{result})}
+ }
 }
 function runMbgProductionEmail(){mbgRunProduction("EMAIL_CONFIRMATION")}
 function runMbgProductionSheets(){mbgRunProduction("SHEETS_MIRROR")}
