@@ -1,6 +1,7 @@
 import {SITE_ORIGIN} from "@/lib/mbg02-seo.mjs"
 import { NextRequest, NextResponse } from "next/server"
 import {parseRegistration} from "@/lib/mbg02-release-contract.mjs"
+import {staffCookieMaxAge} from "@/lib/mbg02-staff-session.mjs"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -41,7 +42,9 @@ async function forward(req:NextRequest,data?:Record<string,unknown>,diagnostic=f
     if(action==="login"){
       if(typeof b.access_token!=="string"||b.access_token.length>3800||b.city_code!==data?.cityCode)return result({success:false,code:"AUTH_UNAVAILABLE"},503)
       const r=result({success:true,staff_name:b.staff_name,city:b.city,city_code:b.city_code,registered:b.registered,checked_in:b.checked_in,online:b.online,ots:b.ots,pending:b.pending,cancelled:b.cancelled,registration_status:b.registration_status,ots_enabled:b.ots_enabled===true&&process.env.MBG_PRODUCTION_OTS_ENABLED==="true"&&process.env.MBG_PRODUCTION_PRIVACY_APPROVED==="mbg02-v1",expires_at:b.expires_at})
-      r.cookies.set(cookieName,b.access_token,{httpOnly:true,secure:true,sameSite:"strict",path:cookiePath,maxAge:900})
+      const maxAge=staffCookieMaxAge(b.expires_at)
+      if(maxAge<1)return result({success:false,code:"AUTH_UNAVAILABLE"},503)
+      r.cookies.set(cookieName,b.access_token,{httpOnly:true,secure:true,sameSite:"strict",path:cookiePath,maxAge})
       return r
     }
     if(action==="logout")return clear(result({success:true,logged_out:true}))
