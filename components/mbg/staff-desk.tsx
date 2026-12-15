@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState} from "react"
 import Image from "next/image"
+import {uncertainAttempt} from "@/lib/mbg02-tour-days.mjs"
 import {validate} from "@/lib/mbg02-validation"
 import {ArrowLeft,ArrowRight,ShieldCheck,MapPin,Users,TicketCheck,Search,LogOut,CheckCircle2,RefreshCw,Clock,PenLine,Stamp,UserPlus} from "lucide-react"
 
@@ -10,20 +11,20 @@ const fields=[["ALL","Semua"],["CODE","Nomor reservasi"],["NAME","Nama"],["EMAIL
 const proofs=[["EMAIL","Email konfirmasi"],["SCREENSHOT","Screenshot bukti reservasi"],["LOOKUP","Pencarian data (tanpa bukti)"]]
 type Session={staff_name:string,city:string,city_code:string,registered:number,checked_in:number,online:number,ots:number,pending:number,cancelled:number,registration_status:string,expires_at:string,ots_enabled?:boolean}
 type Participant={id:string,reservation_number:string,full_name:string,status:string,source:string,checked_in:boolean,checked_in_at:string|null,proof_method:string|null,sajak_received_at:string|null,stamp_applied_at:string|null}
-const messages:Record<string,string>={LOGIN_DENIED:"Akun atau kata sandi salah, atau penugasan belum aktif.",RATE_LIMIT:"Terlalu banyak percobaan login. Coba lagi setelah 15 menit.",RELEASE_DISABLED:"Portal belum diaktifkan.",SESSION_EXPIRED:"Sesi berakhir. Masuk kembali.",STAFF_FORBIDDEN:"Akses tidak diizinkan. Hubungi pengelola.",AUTH_UNAVAILABLE:"Login belum tersedia. Coba lagi.",INVALID_INPUT:"Periksa kembali isian.",REGISTRATION_NOT_FOUND:"Reservasi tidak ditemukan di kota petugas.",REGISTRATION_CANCELLED:"Reservasi telah dibatalkan.",DESK_STEPS_REQUIRED:"Validasi bukti, setor sajak, dan stempel harus lengkap.",RESERVATION_CLOSED:"Registrasi kota ini ditutup.",QUOTA_FULL:"Kuota kota ini sudah penuh.",QUOTA_NOT_SET:"Kuota kota ini belum ditentukan.",DEMO_LIMIT:"Batas data pengujian tercapai (bukan kuota acara).",IDEMPOTENCY_CONFLICT:"Permintaan bertentangan. Hubungi pengelola."}
+const messages:Record<string,string>={DUPLICATE_REGISTRATION:"Peserta sudah terdaftar. Cari data peserta untuk check-in.",PHONE_RATE_LIMIT:"Terlalu banyak percobaan. Cari peserta atau coba setelah 10 menit.",LOGIN_DENIED:"Akun atau kata sandi salah, atau penugasan belum aktif.",RATE_LIMIT:"Terlalu banyak percobaan login. Coba lagi setelah 15 menit.",RELEASE_DISABLED:"Portal belum diaktifkan.",SESSION_EXPIRED:"Sesi berakhir. Masuk kembali.",STAFF_FORBIDDEN:"Akses tidak diizinkan. Hubungi pengelola.",AUTH_UNAVAILABLE:"Login belum tersedia. Coba lagi.",INVALID_INPUT:"Periksa kembali isian.",REGISTRATION_NOT_FOUND:"Reservasi tidak ditemukan di kota petugas.",REGISTRATION_CANCELLED:"Reservasi telah dibatalkan.",DESK_STEPS_REQUIRED:"Validasi bukti, setor sajak, dan stempel harus lengkap.",RESERVATION_CLOSED:"Registrasi kota ini ditutup.",QUOTA_FULL:"Kuota kota ini sudah penuh.",QUOTA_NOT_SET:"Kuota kota ini belum ditentukan.",DEMO_LIMIT:"Batas data pengujian tercapai (bukan kuota acara).",IDEMPOTENCY_CONFLICT:"Permintaan bertentangan. Hubungi pengelola."}
 async function requestStaff(endpoint:string,data?:Record<string,unknown>){
  const res=await fetch(endpoint,{method:data?"POST":"GET",...(data?{headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{}),cache:"no-store",signal:AbortSignal.timeout(30000)})
  const b=await res.json()
- if(!res.ok||b?.success!==true){const e=new Error(messages[b?.code]||"Layanan belum tersedia. Coba lagi.");e.name=b?.code||"ERROR";throw e}
+ if(!res.ok||b?.success!==true){const e=new Error(messages[b?.code]||"Layanan belum tersedia. Coba lagi.");e.name=b?.code||"ERROR";throw Object.assign(e,{status:res.status})}
  return b
 }
 function wib(value:string|null){if(!value)return "—";return new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value))+" WIB"}
-export function StaffDesk({demo,enabled}:{demo:boolean;enabled:boolean}){
+export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled:boolean;initialCity?:string}){
  const endpoint=demo?"/api/mbg02-preview/staff":"/api/mbg02-staff"
  const call=async(data?:Record<string,unknown>)=>{const b=await requestStaff(endpoint,data);if(demo&&typeof b.expires_at==="string"){setNow(Date.now());setSession(prev=>prev?{...prev,expires_at:b.expires_at}:prev)}return b}
  const [email,setEmail]=useState(""),[password,setPassword]=useState("")
  const [session,setSession]=useState<Session|null>(null)
- const [city,setCity]=useState("DMK")
+ const [city,setCity]=useState(initialCity)
  const [ready,setReady]=useState(false)
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState("")
@@ -68,6 +69,11 @@ export function StaffDesk({demo,enabled}:{demo:boolean;enabled:boolean}){
   setParticipants(list);setMatchCount(Number(r.match_count??list.length));setTruncated(r.truncated===true);setSearched(true);setSelected(null);setProof("");setSajak(false);setStamp(false)
   if(auto&&list.length===1)choose(list[0])
  }
+ function resetOts(){
+  if(otsLocked&&!window.confirm("Status belum pasti. Sudah memeriksa nama atau WhatsApp di pencarian peserta? Reset hanya jika sudah diperiksa."))return
+  setOtsFields({name:"",whatsapp:"",email:"",instagram:""});setAgreed(false);setOtsIdentity(false);setOtsPrivacy(false)
+  setOtsCode("");setOtsLocked(false);otsReq.current="";setOtsOpen(false);setError("");setNotice("")
+ }
  async function registerOts(s:Session){
   if(!agreed||(!demo&&(!s.ots_enabled||!otsIdentity||!otsPrivacy)))return
   const normalized=validate(otsFields)
@@ -75,7 +81,16 @@ export function StaffDesk({demo,enabled}:{demo:boolean;enabled:boolean}){
   if(!otsReq.current)otsReq.current=crypto.randomUUID()
   let r;
   try{r=await call(demo?{action:"ots",cityCode:s.city_code,requestId:otsReq.current,agreed:true}:{action:"ots",cityCode:s.city_code,requestId:otsReq.current,...normalized.values,sajakAgreed:true,identityAgreed:true,privacyAgreed:true,privacyVersion:"mbg02-v1"})}
-  catch(e){if(!demo)setOtsLocked(true);throw e}
+  catch(e){
+   if(!demo){
+    const uncertain=uncertainAttempt(Number((e as {status?:number})?.status??0),e instanceof Error?e.name:"")
+    setOtsLocked(uncertain)
+    if(!uncertain&&e instanceof Error&&e.name==="DUPLICATE_REGISTRATION"){
+      setField("PHONE");setQuery(normalized.values.whatsapp)
+    }
+   }
+   throw e
+  }
   if(typeof r.reservation_number!=="string"||!r.reservation_number.startsWith((demo?"MBG02TEST-":"MBG02-")+s.city_code+"-")){if(!demo)setOtsLocked(true);throw Error("Nomor belum terverifikasi. Coba lagi dengan data yang sama.")}
   setOtsCode(r.reservation_number);setNotice(demo?"Reservasi OTS uji tersimpan. Lanjutkan validasi dan setor sajak.":"Reservasi OTS tersimpan. Lanjutkan validasi dan setor sajak.");setAgreed(false);setOtsIdentity(false);setOtsPrivacy(false);setOtsLocked(false);setOtsFields({name:"",whatsapp:"",email:"",instagram:""});otsReq.current=""
   setQuery(r.reservation_number);setField("CODE")
@@ -111,7 +126,8 @@ export function StaffDesk({demo,enabled}:{demo:boolean;enabled:boolean}){
     <>
      <section className="desk-card">
       <div className="desk-session"><div><p className="m02-eyebrow">Petugas aktif</p><h3>{session.staff_name}</h3><p className="desk-line"><MapPin size={16}/>{session.city} · akses terkunci</p><small className="desk-line"><Clock size={14}/>{expired?"Sesi berakhir":Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+(demo?" hingga kunci otomatis":" tersisa")}</small></div><button className="desk-outline" disabled={busy} onClick={()=>void run(async()=>{try{await call({action:"logout"})}finally{setSession(null);resetDesk()}})}><LogOut size={16}/> Keluar</button></div>
-      {expired?<p role="alert">Sesi berakhir. Keluar dan masuk kembali.</p>:null}
+      {session&&!expired&&seconds<=300&&<p role="status">Sesi tersisa kurang dari 5 menit. Selesaikan peserta ini lalu masuk kembali.</p>}
+     {expired?<p role="alert">Sesi berakhir. Keluar dan masuk kembali.</p>:null}
       <div className="desk-stats"><div><Users size={19}/><strong>{session.registered}</strong><span>Terdaftar</span></div><div><TicketCheck size={19}/><strong>{session.checked_in}</strong><span>Hadir</span></div><div><Clock size={19}/><strong>{session.pending}</strong><span>Belum hadir</span></div></div>
       <div className="desk-progress"><div style={{width:(session.registered?Math.min(100,100*session.checked_in/session.registered):0)+"%"}}/></div>
       <p className="desk-breakdown">Online: <b>{session.online}</b> · OTS: <b>{session.ots}</b> · Dibatalkan: <b>{session.cancelled}</b> · Kehadiran: <b>{session.registered?Math.round(100*session.checked_in/session.registered):0}%</b></p>
@@ -126,9 +142,9 @@ export function StaffDesk({demo,enabled}:{demo:boolean;enabled:boolean}){
        {searched&&<p role="status">{matchCount} hasil{truncated?" · menampilkan 20 pertama, gunakan pencarian lebih spesifik":""}.</p>}
        {searched&&participants.length===0&&<p>Belum ditemukan. Periksa ejaan atau arahkan peserta melakukan registrasi OTS.</p>}
        {participants.map(p=><article key={p.id} className="desk-result"><div><strong>{p.reservation_number}</strong><p>{p.full_name}</p><small>{p.source} · {p.checked_in?"Sudah hadir":p.status==="CANCELLED"?"Dibatalkan":"Belum hadir"}</small></div><button className="desk-outline" disabled={busy||expired||p.status==="CANCELLED"} onClick={()=>choose(p)}>{p.checked_in?"Detail":"Validasi"}<ArrowRight size={16}/></button></article>)}
-       {demo||session.ots_enabled?<button className="desk-outline" disabled={busy||expired||otsLocked} onClick={()=>setOtsOpen(v=>!v)}><UserPlus size={17}/> {otsOpen?"Tutup OTS":"Belum registrasi? OTS"}</button>:<p>Registrasi OTS bantuan petugas belum aktif. Arahkan peserta ke website jika registrasi kota terbuka.</p>}
+       {demo||session.ots_enabled?<button className="desk-outline" disabled={busy||expired} onClick={()=>setOtsOpen(v=>!v)}><UserPlus size={17}/> {otsOpen?"Tutup OTS":otsLocked?"Lanjutkan pemeriksaan OTS":"Belum registrasi? OTS"}</button>:<p>Registrasi OTS bantuan petugas belum aktif. Arahkan peserta ke website jika registrasi kota terbuka.</p>}
       </section>
-      {(demo||session.ots_enabled)&&otsOpen&&<section className="desk-card"><p className="m02-eyebrow">Registrasi di tempat</p><h3>OTS — {session.city}</h3><p>{demo?"Peserta mendaftar melalui website dengan arahan petugas. Pada portal internal, petugas menggunakan data contoh.":"Isi data atas persetujuan peserta; kota mengikuti penugasan petugas."}</p><a href="/" className="m02-text-link">Buka website registrasi<ArrowRight size={16}/></a>{demo&&<p className="desk-dummy">Nama: Peserta Demo OTS<br/>WhatsApp: 6280000000000<br/>Email dan Instagram: kosong</p>}<form onSubmit={e=>{e.preventDefault();void run(()=>registerOts(session))}}>{!demo&&<>{(["name","whatsapp","email","instagram"] as const).map(k=><label key={k}>{({name:"Nama lengkap",whatsapp:"WhatsApp",email:"Email (opsional)",instagram:"Instagram (opsional)"})[k]}<input required={k==="name"||k==="whatsapp"} type={k==="email"?"email":k==="whatsapp"?"tel":"text"} maxLength={k==="name"?150:k==="email"?254:32} value={otsFields[k]} readOnly={otsLocked} disabled={busy||expired} onChange={e=>setOtsFields(v=>({...v,[k]:e.target.value}))}/></label>)}<label className="desk-check"><input type="checkbox" required checked={otsIdentity} onChange={e=>setOtsIdentity(e.target.checked)} disabled={busy||expired}/>Peserta setuju menunjukkan identitas.</label><label className="desk-check"><input type="checkbox" required checked={otsPrivacy} onChange={e=>setOtsPrivacy(e.target.checked)} disabled={busy||expired}/>Peserta menyetujui pemberitahuan privasi <a href="/privasi" target="_blank" rel="noopener noreferrer">MBG</a>.</label>{otsLocked&&<p role="alert">Status belum terverifikasi. Ulangi dengan data yang sama; jangan buat reservasi baru sebelum pencarian ulang.</p>}</>}<label className="desk-check"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)} disabled={busy||expired} required/>Peserta memahami mekanisme $etor $ajak.</label><button className="m02-btn" disabled={busy||expired||!agreed||(!demo&&(!otsIdentity||!otsPrivacy))||session.registration_status!=="OPEN"} type="submit">{demo?"Buat reservasi OTS uji":"Buat reservasi OTS"}<ArrowRight size={17}/></button></form>{otsCode&&<p role="status">Nomor OTS terakhir: <b>{otsCode}</b>. Lanjutkan ke validasi.</p>}{demo&&<small>Tanpa kuota acara; batas pengujian 20 reservasi per kota masih berlaku.</small>}</section>}
+      {(demo||session.ots_enabled)&&otsOpen&&<section className="desk-card"><p className="m02-eyebrow">Registrasi di tempat</p><h3>OTS — {session.city}</h3><p>{demo?"Peserta mendaftar melalui website dengan arahan petugas. Pada portal internal, petugas menggunakan data contoh.":"Isi data atas persetujuan peserta; kota mengikuti penugasan petugas."}</p><a href="/" className="m02-text-link">Buka website registrasi<ArrowRight size={16}/></a>{demo&&<p className="desk-dummy">Nama: Peserta Demo OTS<br/>WhatsApp: 6280000000000<br/>Email dan Instagram: kosong</p>}<form onSubmit={e=>{e.preventDefault();void run(()=>registerOts(session))}}>{!demo&&<>{(["name","whatsapp","email","instagram"] as const).map(k=><label key={k}>{({name:"Nama lengkap",whatsapp:"WhatsApp",email:"Email (opsional)",instagram:"Instagram (opsional)"})[k]}<input required={k==="name"||k==="whatsapp"} type={k==="email"?"email":k==="whatsapp"?"tel":"text"} maxLength={k==="name"?150:k==="email"?254:32} value={otsFields[k]} readOnly={otsLocked} disabled={busy||expired} onChange={e=>setOtsFields(v=>({...v,[k]:e.target.value}))}/></label>)}<label className="desk-check"><input type="checkbox" required checked={otsIdentity} onChange={e=>setOtsIdentity(e.target.checked)} disabled={busy||expired}/>Peserta setuju menunjukkan identitas.</label><label className="desk-check"><input type="checkbox" required checked={otsPrivacy} onChange={e=>setOtsPrivacy(e.target.checked)} disabled={busy||expired}/>Peserta menyetujui pemberitahuan privasi <a href="/privasi" target="_blank" rel="noopener noreferrer">MBG</a>.</label>{otsLocked&&<div role="alert"><p>Status belum terverifikasi. Cari peserta dahulu atau ulangi dengan data yang sama.</p><button type="button" className="desk-outline" disabled={busy||expired} onClick={()=>{setField("PHONE");setQuery(otsFields.whatsapp);void run(()=>search(session,otsFields.whatsapp,"PHONE",true))}}>Cari peserta lewat WhatsApp</button></div>}</>}<label className="desk-check"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)} disabled={busy||expired} required/>Peserta memahami mekanisme $etor $ajak.</label><button className="m02-btn" disabled={busy||expired||!agreed||(!demo&&(!otsIdentity||!otsPrivacy))||session.registration_status!=="OPEN"} type="submit">{demo?"Buat reservasi OTS uji":otsLocked?"Periksa ulang reservasi":"Buat reservasi OTS"}<ArrowRight size={17}/></button>{!demo&&<button type="button" className="desk-outline" disabled={busy} onClick={resetOts}>Batalkan dan reset formulir</button>}</form>{otsCode&&<p role="status">Nomor OTS terakhir: <b>{otsCode}</b>. Lanjutkan ke validasi.</p>}{demo&&<small>Tanpa kuota acara; batas pengujian 20 reservasi per kota masih berlaku.</small>}</section>}
       {selected&&<section ref={deskRef} className="desk-card desk-active"><p className="m02-eyebrow">Meja registrasi · {session.city}</p><h3>{selected.full_name}</h3><strong className="desk-code">{selected.reservation_number}</strong><small>{selected.source} · {selected.status}</small>
        {selected.checked_in?<div className="desk-done"><CheckCircle2 size={24}/><div><b>Sudah hadir</b><p>{wib(selected.checked_in_at)}</p>{selected.proof_method&&<small>Validasi: {proofs.find(x=>x[0]===selected.proof_method)?.[1]??selected.proof_method}</small>}</div></div>:<form onSubmit={e=>{e.preventDefault();void run(()=>confirm(session,selected))}}>
         <fieldset><legend>01 — Validasi reservasi</legend>{proofs.map(([v,n])=><label key={v} className="desk-check"><input type="radio" name="proof" value={v} checked={proof===v} required disabled={busy||expired} onChange={()=>{setProof(v);setSajak(false);setStamp(false)}}/>{n}</label>)}</fieldset>

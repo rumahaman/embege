@@ -1,3 +1,4 @@
+import {wibDay} from "@/lib/mbg02-tour-days.mjs"
 import {afterOpening} from "@/lib/mbg02-opening.mjs"
 import { projectPublicEvents } from "@/lib/mbg02-http.mjs"
 import {NextRequest,NextResponse} from "next/server"
@@ -19,6 +20,7 @@ export async function GET(req:NextRequest){
  if(!res.ok||b?.success!==true||b?.test_only!==false||!Array.isArray(b.events)||b.events.length!==6)return reply({success:false,code:"BACKEND_UNAVAILABLE"},503)
  const events = projectPublicEvents(b.events)
  if (!events) return reply({success:false,code:"BACKEND_UNAVAILABLE"},503)
- return reply({success:true,test_only:false,events})
+ const serverNow=Date.now()
+ return reply({success:true,test_only:false,serverNow,events:events.map(e=>e.event_date<wibDay(serverNow)||e.is_full?{...e,registration_status:"CLOSED"}:e)})
  }catch{return reply({success:false,code:"BACKEND_UNAVAILABLE"},503)}
 }

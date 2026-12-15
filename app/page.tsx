@@ -17,5 +17,5 @@ export default async function Page({searchParams}:{searchParams:Promise<{city?:s
  const key=process.env.MBG_PRODUCTION_TURNSTILE_SITE_KEY||""
  const enabled=!!releaseTarget(process.env)&&!!key&&process.env.MBG_PRODUCTION_PRIVACY_APPROVED==="mbg02-v1"
  const venue=surabayaExternalConfig(process.env)
- return <BookingHome initialCity={initialCity} mode="production" siteKey={enabled?key:""} registrationEnabled={enabled} surabayaExternal={{external:true,url:venue.url}}/>
+ return <BookingHome initialNow={now} initialCity={initialCity} mode="production" siteKey={enabled?key:""} registrationEnabled={enabled} surabayaExternal={{external:true,url:venue.url}}/>
 }
