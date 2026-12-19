@@ -53,7 +53,12 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer)},[])
  const seconds=session?.expires_at?Math.max(0,Math.ceil((new Date(session.expires_at).getTime()-now)/1000)):0
  const expired=!!session&&seconds===0
- function resetDesk(){setParticipants([]);setSearched(false);setMatchCount(0);setTruncated(false);setSelected(null);setProof("");setSajak(false);setStamp(false);setOtsOpen(false);setAgreed(false);setOtsCode("");setOtsFields({name:"",whatsapp:"",email:"",instagram:""});setOtsIdentity(false);setOtsPrivacy(false);setOtsLocked(false);otsReq.current="";setQuery("");setField("ALL");setTab("desk")}
+ function invalidateSearch(){
+  setParticipants([]);setSearched(false);setMatchCount(0);setTruncated(false)
+  setSelected(null);setProof("");setSajak(false);setStamp(false)
+  setNotice("")
+ }
+ function resetDesk(){invalidateSearch();setOtsOpen(false);setAgreed(false);setOtsCode("");setOtsFields({name:"",whatsapp:"",email:"",instagram:""});setOtsIdentity(false);setOtsPrivacy(false);setOtsLocked(false);otsReq.current="";setQuery("");setField("ALL");setTab("desk")}
  useEffect(()=>{if(expired){setSession(null);resetDesk();setError("Sesi berakhir. Masuk kembali.")}},[expired])
  async function run(fn:()=>Promise<void>){
   if(lock.current)return
@@ -64,10 +69,12 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
  async function refresh(s:Session){setSession(await call({action:"summary",cityCode:s.city_code}))}
  function choose(p:Participant){setSelected(p);setProof("");setSajak(false);setStamp(false);requestAnimationFrame(()=>deskRef.current?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}))}
  async function search(s:Session,q=query,f=field,auto=false){
+  invalidateSearch()
   const r=await call({action:"search",cityCode:s.city_code,query:q.trim(),field:f})
-  const list:Participant[]=Array.isArray(r.participants)?r.participants:[]
+  if(!Array.isArray(r.participants))throw Error("Hasil belum terverifikasi. Cari ulang.")
+  const list:Participant[]=r.participants
   setParticipants(list);setMatchCount(Number(r.match_count??list.length));setTruncated(r.truncated===true);setSearched(true);setSelected(null);setProof("");setSajak(false);setStamp(false)
-  if(auto&&list.length===1)choose(list[0])
+  if(auto&&f==="CODE"&&list.length===1&&list[0].reservation_number===q.trim())choose(list[0])
  }
  function resetOts(){
   if(otsLocked&&!window.confirm("Status belum pasti. Sudah memeriksa nama atau WhatsApp di pencarian peserta? Reset hanya jika sudah diperiksa."))return
@@ -86,7 +93,7 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
     const uncertain=uncertainAttempt(Number((e as {status?:number})?.status??0),e instanceof Error?e.name:"")
     setOtsLocked(uncertain)
     if(!uncertain&&e instanceof Error&&e.name==="DUPLICATE_REGISTRATION"){
-      setField("PHONE");setQuery(normalized.values.whatsapp)
+      invalidateSearch();setField("PHONE");setQuery(normalized.values.whatsapp)
     }
    }
    throw e
@@ -94,10 +101,17 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
   if(typeof r.reservation_number!=="string"||!r.reservation_number.startsWith((demo?"MBG02TEST-":"MBG02-")+s.city_code+"-")){if(!demo)setOtsLocked(true);throw Error("Nomor belum terverifikasi. Coba lagi dengan data yang sama.")}
   setOtsCode(r.reservation_number);setNotice(demo?"Reservasi OTS uji tersimpan. Lanjutkan validasi dan setor sajak.":"Reservasi OTS tersimpan. Lanjutkan validasi dan setor sajak.");setAgreed(false);setOtsIdentity(false);setOtsPrivacy(false);setOtsLocked(false);setOtsFields({name:"",whatsapp:"",email:"",instagram:""});otsReq.current=""
   setQuery(r.reservation_number);setField("CODE")
-  await search(s,r.reservation_number,"CODE",true)
-  await refresh(s)
+  try{
+   await search(s,r.reservation_number,"CODE",true)
+   setNotice("Reservasi OTS tersimpan. Lanjutkan validasi dan setor sajak.")
+   await refresh(s)
+  }catch(e){
+   if(e instanceof Error&&["SESSION_EXPIRED","STAFF_FORBIDDEN"].includes(e.name))throw e
+   setNotice("OTS tersimpan. Cari ulang nomor "+r.reservation_number+" sebelum check-in. Jangan daftarkan ulang.")
+  }
  }
  async function confirm(s:Session,p:Participant){
+  if(!selected||p.id!==selected.id||p.checked_in||p.status!=="REGISTERED"||!proof||!sajak||!stamp||!participants.some(x=>x.id===p.id))return
   const r=await call({action:"confirm",cityCode:s.city_code,registrationId:p.id,proof,sajak,stamp})
   // Mark the confirmed result immediately; never invent proof or timestamps on replay.
   const confirmed={...p,checked_in:true,checked_in_at:r.checked_in_at}
@@ -110,7 +124,7 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
    if(authoritative){setSelected(authoritative);setParticipants(old=>old.map(x=>x.id===p.id?authoritative:x))}
    await refresh(s)
   } catch(e) {
-   if(e instanceof Error&&e.name==="SESSION_EXPIRED")throw e
+   if(e instanceof Error&&["SESSION_EXPIRED","STAFF_FORBIDDEN"].includes(e.name))throw e
    setNotice("Check-in telah tersimpan. Perbarui angka atau cari ulang untuk memuat detail terbaru.")
   }
  }
@@ -138,13 +152,14 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
      <>
       <section className="desk-card">
        <p className="m02-eyebrow">01 — Validasi registrasi</p><h3>Cari peserta</h3><p>Email konfirmasi <strong>atau</strong> screenshot, cukup salah satu. Jika tidak membawa bukti, cari data peserta.</p>
-       <form onSubmit={e=>{e.preventDefault();void run(()=>search(session))}}><label>Cari berdasarkan<select value={field} onChange={e=>setField(e.target.value)} disabled={busy||expired}>{fields.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label><div className="desk-search"><label>Nomor reservasi / data peserta<input required minLength={2} maxLength={100} value={query} onChange={e=>setQuery(e.target.value)} placeholder={demo?"MBG02TEST-… / Peserta Demo":"MBG02-… / Nama peserta"} disabled={busy||expired}/></label><button className="m02-btn" disabled={busy||expired} type="submit"><Search size={17}/> Cari</button></div></form>
+       {session.city_code==="SBY"&&<p role="note"><b>Surabaya</b> · Data venue dan undangan diperiksa di daftar terpisah. Angka di sini hanya mencakup data internal MBG.</p>}
+       <form onSubmit={e=>{e.preventDefault();void run(()=>search(session))}}><label>Cari berdasarkan<select value={field} onChange={e=>{invalidateSearch();setError("");setField(e.target.value)}} disabled={busy||expired}>{fields.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label><div className="desk-search"><label>Nomor reservasi / data peserta<input required minLength={2} maxLength={100} value={query} onChange={e=>{invalidateSearch();setError("");setQuery(e.target.value)}} placeholder={demo?"MBG02TEST-… / Peserta Demo":"MBG02-… / Nama peserta"} disabled={busy||expired}/></label><button className="m02-btn" disabled={busy||expired} type="submit"><Search size={17}/> Cari</button></div></form>
        {searched&&<p role="status">{matchCount} hasil{truncated?" · menampilkan 20 pertama, gunakan pencarian lebih spesifik":""}.</p>}
-       {searched&&participants.length===0&&<p>Belum ditemukan. Periksa ejaan atau arahkan peserta melakukan registrasi OTS.</p>}
+       {searched&&participants.length===0&&<p>{session.city_code==="SBY"?"Pencarian hanya mencakup reservasi MBG. Periksa daftar venue dan undangan terlebih dahulu. Jangan daftarkan ulang peserta yang sudah tercatat.":"Belum ditemukan. Periksa ejaan dan nomor reservasi."} {(demo||session.ots_enabled)&&"Gunakan OTS hanya untuk peserta baru setelah verifikasi."}</p>}
        {participants.map(p=><article key={p.id} className="desk-result"><div><strong>{p.reservation_number}</strong><p>{p.full_name}</p><small>{p.source} · {p.checked_in?"Sudah hadir":p.status==="CANCELLED"?"Dibatalkan":"Belum hadir"}</small></div><button className="desk-outline" disabled={busy||expired||p.status==="CANCELLED"} onClick={()=>choose(p)}>{p.checked_in?"Detail":"Validasi"}<ArrowRight size={16}/></button></article>)}
-       {demo||session.ots_enabled?<button className="desk-outline" disabled={busy||expired} onClick={()=>setOtsOpen(v=>!v)}><UserPlus size={17}/> {otsOpen?"Tutup OTS":otsLocked?"Lanjutkan pemeriksaan OTS":"Belum registrasi? OTS"}</button>:<p>Registrasi OTS bantuan petugas belum aktif. Arahkan peserta ke website jika registrasi kota terbuka.</p>}
+       {demo||session.ots_enabled?<button className="desk-outline" disabled={busy||expired} onClick={()=>{invalidateSearch();setOtsOpen(v=>!v)}}><UserPlus size={17}/> {otsOpen?"Tutup OTS":otsLocked?"Lanjutkan pemeriksaan OTS":"Belum registrasi? OTS"}</button>:<p>Registrasi OTS bantuan petugas belum aktif. Arahkan peserta ke website jika registrasi kota terbuka.</p>}
       </section>
-      {(demo||session.ots_enabled)&&otsOpen&&<section className="desk-card"><p className="m02-eyebrow">Registrasi di tempat</p><h3>OTS — {session.city}</h3><p>{demo?"Peserta mendaftar melalui website dengan arahan petugas. Pada portal internal, petugas menggunakan data contoh.":"Isi data atas persetujuan peserta; kota mengikuti penugasan petugas."}</p><a href="/" className="m02-text-link">Buka website registrasi<ArrowRight size={16}/></a>{demo&&<p className="desk-dummy">Nama: Peserta Demo OTS<br/>WhatsApp: 6280000000000<br/>Email: kosong · Instagram: demo.mbg</p>}<form onSubmit={e=>{e.preventDefault();void run(()=>registerOts(session))}}>{!demo&&<>{(["name","whatsapp","email","instagram"] as const).map(k=><label key={k}>{({name:"Nama lengkap",whatsapp:"WhatsApp",email:"Email (opsional)",instagram:"Instagram (wajib)"})[k]}<input required={k!=="email"} type={k==="email"?"email":k==="whatsapp"?"tel":"text"} maxLength={k==="name"?150:k==="email"?254:k==="instagram"?31:32} value={otsFields[k]} readOnly={otsLocked} disabled={busy||expired} onChange={e=>setOtsFields(v=>({...v,[k]:e.target.value}))}/></label>)}<label className="desk-check"><input type="checkbox" required checked={otsIdentity} onChange={e=>setOtsIdentity(e.target.checked)} disabled={busy||expired}/>Peserta setuju menunjukkan identitas.</label><label className="desk-check"><input type="checkbox" required checked={otsPrivacy} onChange={e=>setOtsPrivacy(e.target.checked)} disabled={busy||expired}/>Peserta menyetujui pemberitahuan privasi <a href="/privasi" target="_blank" rel="noopener noreferrer">MBG</a>.</label>{otsLocked&&<div role="alert"><p>Status belum terverifikasi. Cari peserta dahulu atau ulangi dengan data yang sama.</p><button type="button" className="desk-outline" disabled={busy||expired} onClick={()=>{setField("PHONE");setQuery(otsFields.whatsapp);void run(()=>search(session,otsFields.whatsapp,"PHONE",true))}}>Cari peserta lewat WhatsApp</button></div>}</>}<label className="desk-check"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)} disabled={busy||expired} required/>Peserta memahami mekanisme $etor $ajak.</label><button className="m02-btn" disabled={busy||expired||!agreed||(!demo&&(!otsIdentity||!otsPrivacy))||session.registration_status!=="OPEN"} type="submit">{demo?"Buat reservasi OTS uji":otsLocked?"Periksa ulang reservasi":"Buat reservasi OTS"}<ArrowRight size={17}/></button>{!demo&&<button type="button" className="desk-outline" disabled={busy} onClick={resetOts}>Batalkan dan reset formulir</button>}</form>{otsCode&&<p role="status">Nomor OTS terakhir: <b>{otsCode}</b>. Lanjutkan ke validasi.</p>}{demo&&<small>Tanpa kuota acara; batas pengujian 20 reservasi per kota masih berlaku.</small>}</section>}
+      {(demo||session.ots_enabled)&&otsOpen&&<section className="desk-card"><p className="m02-eyebrow">Registrasi di tempat</p><h3>OTS — {session.city}</h3><p>{demo?"Peserta mendaftar melalui website dengan arahan petugas. Pada portal internal, petugas menggunakan data contoh.":"Isi data atas persetujuan peserta; kota mengikuti penugasan petugas."}</p><a href="/" className="m02-text-link">Buka website registrasi<ArrowRight size={16}/></a>{demo&&<p className="desk-dummy">Nama: Peserta Demo OTS<br/>WhatsApp: 6280000000000<br/>Email: kosong · Instagram: demo.mbg</p>}<form onSubmit={e=>{e.preventDefault();void run(()=>registerOts(session))}}>{!demo&&<>{(["name","whatsapp","email","instagram"] as const).map(k=><label key={k}>{({name:"Nama lengkap",whatsapp:"WhatsApp",email:"Email (opsional)",instagram:"Instagram (wajib)"})[k]}<input required={k!=="email"} type={k==="email"?"email":k==="whatsapp"?"tel":"text"} maxLength={k==="name"?150:k==="email"?254:k==="instagram"?31:32} value={otsFields[k]} readOnly={otsLocked} disabled={busy||expired} onChange={e=>setOtsFields(v=>({...v,[k]:e.target.value}))}/></label>)}<label className="desk-check"><input type="checkbox" required checked={otsIdentity} onChange={e=>setOtsIdentity(e.target.checked)} disabled={busy||expired}/>Peserta setuju menunjukkan identitas.</label><label className="desk-check"><input type="checkbox" required checked={otsPrivacy} onChange={e=>setOtsPrivacy(e.target.checked)} disabled={busy||expired}/>Peserta menyetujui pemberitahuan privasi <a href="/privasi" target="_blank" rel="noopener noreferrer">MBG</a>.</label>{otsLocked&&<div role="alert"><p>Status belum terverifikasi. Cari peserta dahulu atau ulangi dengan data yang sama.</p><button type="button" className="desk-outline" disabled={busy||expired} onClick={()=>{setField("PHONE");setQuery(otsFields.whatsapp);void run(()=>search(session,otsFields.whatsapp,"PHONE",true))}}>Cari peserta lewat WhatsApp</button></div>}</>}<label className="desk-check"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)} disabled={busy||expired} required/>Peserta memahami mekanisme $etor $ajak.</label><button className="m02-btn" disabled={busy||expired||!agreed||(!demo&&(!otsIdentity||!otsPrivacy))||(demo&&session.registration_status!=="OPEN")} type="submit">{demo?"Buat reservasi OTS uji":otsLocked?"Periksa ulang reservasi":"Buat reservasi OTS"}<ArrowRight size={17}/></button>{!demo&&<button type="button" className="desk-outline" disabled={busy} onClick={resetOts}>Batalkan dan reset formulir</button>}</form>{otsCode&&<p role="status">Nomor OTS terakhir: <b>{otsCode}</b>. Lanjutkan ke validasi.</p>}{demo&&<small>Tanpa kuota acara; batas pengujian 20 reservasi per kota masih berlaku.</small>}</section>}
       {selected&&<section ref={deskRef} className="desk-card desk-active"><p className="m02-eyebrow">Meja registrasi · {session.city}</p><h3>{selected.full_name}</h3><strong className="desk-code">{selected.reservation_number}</strong><small>{selected.source} · {selected.status}</small>
        {selected.checked_in?<div className="desk-done"><CheckCircle2 size={24}/><div><b>Sudah hadir</b><p>{wib(selected.checked_in_at)}</p>{selected.proof_method&&<small>Validasi: {proofs.find(x=>x[0]===selected.proof_method)?.[1]??selected.proof_method}</small>}</div></div>:<form onSubmit={e=>{e.preventDefault();void run(()=>confirm(session,selected))}}>
         <fieldset><legend>01 — Validasi reservasi</legend>{proofs.map(([v,n])=><label key={v} className="desk-check"><input type="radio" name="proof" value={v} checked={proof===v} required disabled={busy||expired} onChange={()=>{setProof(v);setSajak(false);setStamp(false)}}/>{n}</label>)}</fieldset>
@@ -152,7 +167,7 @@ export function StaffDesk({demo,enabled,initialCity="DMK"}:{demo:boolean;enabled
         <fieldset disabled={!sajak||busy||expired}><legend>03 — Stempel tangan</legend><label className="desk-check"><input type="checkbox" required checked={stamp} onChange={e=>setStamp(e.target.checked)}/><Stamp size={17}/> Stempel BGN telah diberikan</label></fieldset>
         <button type="submit" className="m02-btn desk-final" disabled={busy||expired||!proof||!sajak||!stamp||selected.status!=="REGISTERED"}><TicketCheck size={18}/> {demo?"Konfirmasi masuk (uji)":"Konfirmasi masuk"}</button>
        </form>}
-       <button className="desk-outline" disabled={busy} onClick={()=>setSelected(null)}>Kembali ke pencarian</button>
+       <button className="desk-outline" disabled={busy} onClick={()=>{setSelected(null);setProof("");setSajak(false);setStamp(false)}}>Kembali ke pencarian</button>
       </section>}
      </>}
     </>}
