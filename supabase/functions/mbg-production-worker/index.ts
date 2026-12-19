@@ -1,4 +1,4 @@
-// PRODUCTION ONLY. No deployment or token provisioned in Batch 04B.
+// Production dispatch gateway. Diagnostics never claim or change a job.
 const STAGING="https://hqvrpatdyvyjwxmwvhyo.supabase.co";
 const URL=Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")||"";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,7 +14,16 @@ Deno.serve(async req=>{
  if(!await authorized(req.headers.get("x-mbg-worker-token")||"",Deno.env.get(env)||""))return reply({success:false,code:"UNAUTHORIZED"},401);
  try{
   const raw=await req.text();if(new TextEncoder().encode(raw).length>1024)return reply({success:false,code:"INVALID_INPUT"},413);
-  const b=JSON.parse(raw);if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","jobId","attemptId","outcome"].includes(k))||!["claim","begin","finish"].includes(b.action))return reply({success:false,code:"INVALID_INPUT"},400);
+  const b=JSON.parse(raw);
+  if(b?.action==="diagnostic" && Object.keys(b).length===1){
+   const health=await fetch(URL+"/rest/v1/rpc/mbg_release_health",{method:"POST",headers:headers(),body:"{}",redirect:"error",signal:AbortSignal.timeout(8000)});
+   if(!health.ok)return reply({success:false,code:"HEALTH_UNAVAILABLE"},503);
+   const flags=await health.json();
+   const flag=kind==="EMAIL_CONFIRMATION"?"email_worker_enabled":"sheets_worker_enabled";
+   if(flags?.environment!=="PRODUCTION"||flags[flag]!==true)return reply({success:false,code:"RELEASE_DISABLED"},503);
+   return reply({success:true,kind,ready:true});
+  }
+  if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["action","jobId","attemptId","outcome"].includes(k))||!["claim","begin","finish"].includes(b.action))return reply({success:false,code:"INVALID_INPUT"},400);
   if(b.action==="claim"&&Object.keys(b).length!==1)return reply({success:false,code:"INVALID_INPUT"},400);
   if(b.action!=="claim"&&(!uuid.test(b.jobId||"")||!uuid.test(b.attemptId||"")))return reply({success:false,code:"INVALID_INPUT"},400);
   if(b.action==="finish"&&!["SUBMITTED","UNKNOWN","RETRY"].includes(b.outcome))return reply({success:false,code:"INVALID_INPUT"},400);

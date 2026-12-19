@@ -22,21 +22,82 @@ function mbgProductionConfig(kind){
  return {kind,url,token,key,sheetId:p.getProperty("MBG_PRODUCTION_SHEET_ID")||""};
 }
 function mbgCall(c,body){
- const r=UrlFetchApp.fetch(c.url,{method:"post",contentType:"application/json",headers:{"apikey":c.key,"x-mbg-worker-kind":c.kind,"x-mbg-worker-token":c.token},payload:JSON.stringify(body),muteHttpExceptions:true,followRedirects:false});
- let b;try{b=JSON.parse(r.getContentText())}catch(e){throw Error("TRANSPORT")}
- if(r.getResponseCode()<200||r.getResponseCode()>=300||b.success!==true)throw Error("WORKER_REJECTED");
- return b;
+ const action=body.action;
+ const tries=action==="finish"||action==="diagnostic"?3:1;
+ for(let i=0;i<tries;i++){
+  if(i)Utilities.sleep(i*750);
+  let status=0,b=null;
+  try{
+   const r=UrlFetchApp.fetch(c.url,{method:"post",contentType:"application/json",headers:{"apikey":c.key,"x-mbg-worker-kind":c.kind,"x-mbg-worker-token":c.token},payload:JSON.stringify(body),muteHttpExceptions:true,followRedirects:false});
+   status=r.getResponseCode();
+   b=JSON.parse(r.getContentText());
+  }catch(_){}
+  if(status===200&&b&&b.success===true)return b;
+  if(status===409&&b&&b.code==="STALE_ATTEMPT")throw Error("STALE_ATTEMPT");
+  if(status>=400&&status<500&&status!==408&&status!==429)break;
+  if(i===tries-1)throw Error("MBG_"+action+"_HTTP_"+status);
+ }
+ throw Error("MBG_"+action+"_REJECTED");
 }
+// Store only the receipt, never contact data or a send request.
+function mbgReceipt(c,body){
+ const properties=PropertiesService.getScriptProperties();
+ const key="MBG_RECEIPT_"+c.kind;
+ if(!body){
+  const saved=properties.getProperty(key);
+  if(!saved)return false;
+  body=JSON.parse(saved);
+ }else{
+  try{properties.setProperty(key,JSON.stringify(body))}catch(_){console.warn("RECEIPT_STORE_UNAVAILABLE")}
+ }
+ if(body.action!=="finish"||!["SUBMITTED","UNKNOWN","RETRY"].includes(body.outcome))throw Error("BAD_RECEIPT");
+ let result;
+ try{result=mbgCall(c,body)}catch(e){
+  if(e.message==="STALE_ATTEMPT")properties.deleteProperty(key);
+  throw e;
+ }
+ if(!["DONE","RETRY","FAILED"].includes(result.status))throw Error("BAD_FINISH");
+ properties.deleteProperty(key);
+ if(body.outcome==="SUBMITTED"&&result.status!=="DONE")throw Error("REVIEW_SUBMISSION");
+ return true;
+}
+function mbgDiagnostic(kind){
+ const c=mbgProductionConfig(kind);
+ const d=mbgCall(c,{action:"diagnostic"});
+ if(d.kind!==kind||d.ready!==true)throw Error("WORKER_NOT_READY");
+ if(kind==="EMAIL_CONFIRMATION"){
+  const quota=MailApp.getRemainingDailyQuota();
+  if(quota<1)throw Error("QUOTA");
+  console.log("Email worker OK, remaining quota "+quota);
+ }else{
+  const values=Sheets.Spreadsheets.Values.get(c.sheetId,"'MBG02_Production'!A1:G1").values||[];
+  if(JSON.stringify(values[0])!==JSON.stringify(MBG_HEADERS))throw Error("SHEET_HEADER");
+  console.log("Mirror worker OK, production headers verified");
+ }
+}
+function cekKesehatanEmailMBG(){mbgDiagnostic("EMAIL_CONFIRMATION")}
+function testMbgProductionMirror(){mbgDiagnostic("SHEETS_MIRROR")}
 function mbgSheetWrite(c,row){
  if(!/^[a-zA-Z0-9_-]{20,}$/.test(c.sheetId)||c.sheetId==="1lB_AF9u1parNkcXxqwTiHV4Cd-LXYU-VKkAk2SqBQGo")throw Error("SHEET_CONFIG");
  const tab="'MBG02_Production'";
  const sheet=SpreadsheetApp.openById(c.sheetId).getSheetByName("MBG02_Production");if(!sheet)throw Error("SHEET_CONFIG");
  const header=Sheets.Spreadsheets.Values.get(c.sheetId,tab+"!A1:G1").values||[];
  if(JSON.stringify(header[0]||[])!==JSON.stringify(MBG_HEADERS))throw Error("SHEET_HEADER");
- const ids=(Sheets.Spreadsheets.Values.get(c.sheetId,tab+"!A2:A").values||[]).map(x=>String(x[0]||""));
- const matches=[];ids.forEach((id,i)=>{if(id===row[0])matches.push(i+2)});
+ const rows=Sheets.Spreadsheets.Values.get(c.sheetId,tab+"!A2:G",{valueRenderOption:"UNFORMATTED_VALUE"}).values||[];
+ const matches=[];
+ rows.forEach((r,i)=>{
+  if(r[0]===row[0]||r[1]===row[1]){
+   if(r[0]!==row[0]||r[1]!==row[1])throw Error("MIRROR_ID_CONFLICT");
+   matches.push(i);
+  }
+ });
  if(matches.length>1)throw Error("DUPLICATE_ROW");
- const pos=matches.length?matches[0]:ids.length+2,range=tab+"!A"+pos+":G"+pos;
+ if(matches.length){
+  const current=MBG_HEADERS.map((_,i)=>String(rows[matches[0]][i]??""));
+  if(JSON.stringify(current)===JSON.stringify(row))return;
+  if(current[6]&&!row[6])throw Error("STALE_CHECKIN");
+ }
+ const pos=(matches.length?matches[0]:rows.length)+2,range=tab+"!A"+pos+":G"+pos;
  if(pos>sheet.getMaxRows())throw Error("SHEET_CAPACITY");
  Sheets.Spreadsheets.Values.update({values:[row]},c.sheetId,range,{valueInputOption:"RAW"});
  const got=(Sheets.Spreadsheets.Values.get(c.sheetId,range,{valueRenderOption:"UNFORMATTED_VALUE"}).values||[])[0]||[];
@@ -47,15 +108,17 @@ function mbgRunProduction(kind){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
  try{
  const c=mbgProductionConfig(kind);
+ if(mbgReceipt(c))return;
  if(kind==="EMAIL_CONFIRMATION"&&MailApp.getRemainingDailyQuota()<1)throw Error("QUOTA");
- const j=mbgCall(c,{action:"claim"});if(j.claimed!==true)return;
+ const j=mbgCall(c,{action:"claim"});if(j.claimed===false)return;
+ if(j.claimed!==true||j.kind!==kind||!j.job_id||!j.attempt_id)throw Error("BAD_CLAIM");
  const ids={jobId:j.job_id,attemptId:j.attempt_id};let prepared;
- try{prepared=kind==="EMAIL_CONFIRMATION"?emailContent(j.payload):sheetRow(j.payload)}catch(e){mbgCall(c,{action:"finish",...ids,outcome:"RETRY"});throw Error("PRE_DISPATCH")}
+ try{prepared=kind==="EMAIL_CONFIRMATION"?emailContent(j.payload):sheetRow(j.payload)}catch(e){mbgReceipt(c,{action:"finish",...ids,outcome:"RETRY"});throw Error("PRE_DISPATCH")}
  // A failed begin response never authorizes external dispatch. Lease recovery handles ambiguity.
  const begin=mbgCall(c,{action:"begin",...ids});if(begin.dispatch_allowed!==true)throw Error("DISPATCH_DENIED");
  try{if(kind==="EMAIL_CONFIRMATION")MailApp.sendEmail(prepared);else mbgSheetWrite(c,prepared)}
- catch(e){try{mbgCall(c,{action:"finish",...ids,outcome:"UNKNOWN"})}catch(_){}throw Error("DISPATCH_UNKNOWN")}
- mbgCall(c,{action:"finish",...ids,outcome:"SUBMITTED"});
+ catch(e){try{mbgReceipt(c,{action:"finish",...ids,outcome:"UNKNOWN"})}catch(_){}throw Error("DISPATCH_UNKNOWN")}
+ mbgReceipt(c,{action:"finish",...ids,outcome:"SUBMITTED"});
  }finally{lock.releaseLock()}
 }
 function runMbgProductionEmail(){mbgRunProduction("EMAIL_CONFIRMATION")}
